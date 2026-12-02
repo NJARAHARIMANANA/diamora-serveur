@@ -130,7 +130,7 @@ function action(a){if(a==='logout'){let remote=db.user&&db.user.remote;if(remote
 async function doLogin(){let p=$('#phone').value,pass=$('#password').value;try{let x=await apiReq('/api/login','POST',{phone:p,pass});await enterRemote(x)}catch(e){let a=db.accounts.find(x=>normPhone(x.phone)===normPhone(p)&&x.pass===pass);if(a){db.user=a;save();render()}else toast(e.message||'Tsy hita ny kaonty. Andramo ny demo.')}}
 function modal(title,content,button,fn){let d=$('#modal');d.innerHTML='<div class="modalhead"><b>'+title+'</b><button class="close" data-close>×</button></div><div class="modalbody">'+content+'</div><div class="modalfoot"><button class="btn outline" data-close>Hiverina</button><button class="btn" id="modalok">'+button+'</button></div>';if(!d.open)d.showModal();Array.from(d.querySelectorAll('[data-close]')).forEach(x=>x.onclick=()=>d.close());$('#modalok').onclick=async()=>{let form=d.querySelector('form');if(form&&!form.reportValidity())return;let b=$('#modalok');b.disabled=true;try{await fn(d)}finally{if(d.open)b.disabled=false}}}
 function imageData(file){return new Promise((resolve,reject)=>{let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let scale=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.68))};img.onerror=reject;img.src=url})}
-function register(){let html='<form id="rf"><div class="field"><label>Anjara asa</label><select name="role" id="regrole" required><option value="" selected disabled>Safidio ny anjara asa</option><option value="guichet">Guichetier</option><option value="driver">Chauffeur taxi-brousse</option><option value="parcelDriver">Chauffeur colis</option><option value="passenger">Mpandeha</option><option value="owner">Tompona fiara</option></select></div><div id="regfields" class="formgrid" style="margin-top:12px"></div><div class="notice" id="regnotice">Safidio aloha ny anjara asa.</div></form>';modal('Mamorona kaonty',html,'Misoratra anarana',async d=>{let form=$('#rf'),a=Object.fromEntries(new FormData(form));for(let k of ['idFront','idBack','coopAuthorization','driverLicense','vehiclePhoto','selfie']){let el=form.elements[k];if(el&&el.files&&el.files[0])a[k]=await imageData(el.files[0])}try{let x=await apiReq('/api/register','POST',a);if(x.pending){d.close();toast(x.message);return}await enterRemote(x);d.close();toast('Vita ny kaonty.')}catch(e){toast(e.message)}});let roleField=$('#regrole'),container=$('#regfields'),notice=$('#regnotice');function renderFields(){let r=roleField.value;if(!r){container.innerHTML='';notice.textContent='Safidio aloha ny anjara asa.';return}let base='<div class="field wide"><label>Anarana sy fanampin’anarana</label><input name="name" required></div><div class="field"><label>Laharana finday</label><input name="phone" type="tel" inputmode="tel" required></div><div class="field"><label>Mot de passe (8 farafahakeliny)</label><input name="pass" type="password" minlength="8" required></div>';let img=(n,l)=>'<div class="field"><label>'+l+'</label><input name="'+n+'" type="file" accept="image/*" capture="environment" required></div>';if(r==='passenger'){container.innerHTML=base;notice.textContent='Maimaim-poana ny kaonty mpandeha.';return}if(r==='guichet'){container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Toerana iasany</label><input name="workplace" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('coopAuthorization','Taratasy fahazoan-dalana avy amin’ny koperativa')+img('selfie','Selfie mazava');notice.textContent='Ny Admin no manamarina ny kaonty guichetier alohan’ny hampiasana azy.';return}container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Laharan’ny fiara</label><input name="vehicle" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('driverLicense','Permis de conduire')+img('vehiclePhoto','Sarin’ny fiara')+img('selfie','Selfie mazava');notice.textContent='Miandry fankatoavan’ny Admin ny kaonty chauffeur alohan’ny hidirana.'}roleField.onchange=renderFields;renderFields()}
+function register(){let html='<form id="rf"><div class="field"><label>Anjara asa</label><select name="role" id="regrole" required><option value="" selected disabled>Safidio ny anjara asa</option><option value="guichet">Guichetier</option><option value="driver">Chauffeur taxi-brousse</option><option value="parcelDriver">Chauffeur colis</option><option value="passenger">Mpandeha</option><option value="owner">Tompona fiara</option></select></div><div id="regfields" class="formgrid" style="margin-top:12px"></div><div class="notice" id="regnotice">Safidio aloha ny anjara asa.</div></form>';modal('Mamorona kaonty',html,'Misoratra anarana',async d=>{let form=$('#rf'),a=Object.fromEntries(new FormData(form));for(let k of ['idFront','idBack','coopAuthorization','driverLicense','carteGrise','vehiclePhoto','selfie']){let hiddenEl=form.elements[k];if(hiddenEl&&hiddenEl.value&&hiddenEl.value.startsWith('data:image/'))a[k]=hiddenEl.value;else if(hiddenEl&&hiddenEl.required)return toast('Ampiasao ny Camera / Scan Camera haka sary aloha.')}try{let x=await apiReq('/api/register','POST',a);if(x.pending){d.close();toast(x.message);return}await enterRemote(x);d.close();toast('Vita ny kaonty.')}catch(e){toast(e.message)}});let roleField=$('#regrole'),container=$('#regfields'),notice=$('#regnotice');function renderFields(){let r=roleField.value;if(!r){container.innerHTML='';notice.textContent='Safidio aloha ny anjara asa.';return}let base='<div class="field wide"><label>Anarana sy fanampin’anarana</label><input name="name" required></div><div class="field"><label>Laharana finday</label><input name="phone" type="tel" inputmode="tel" required></div><div class="field"><label>Mot de passe (8 farafahakeliny)</label><input name="pass" type="password" minlength="8" required></div>';let img=(n,l,mode,isScan)=>'<div class="field"><label>'+l+'</label><input type="hidden" name="'+n+'" required><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><button type="button" class="btn small secondary" data-cam-field="'+n+'" data-cam-label="'+esc(l)+'" data-cam-facing="'+(mode||'environment')+'" data-cam-scan="'+(isScan?'1':'0')+'">'+(isScan?'Scan Camera':'Sokafy Camera')+'</button><span class="muted" id="cam_status_'+n+'">Tsy mbola nalaina</span></div><img id="cam_prev_'+n+'" alt="" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;"></div>';if(r==='passenger'){container.innerHTML=base;notice.textContent='Maimaim-poana ny kaonty mpandeha.';return}if(r==='guichet'){container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Toerana iasany</label><input name="workplace" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('coopAuthorization','Taratasy fahazoan-dalana avy amin’ny koperativa')+img('selfie','Selfie mazava');notice.textContent='Ny Admin no manamarina ny kaonty guichetier alohan’ny hampiasana azy.';return}container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Laharan’ny fiara</label><input name="vehicle" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('driverLicense','Permis de conduire')+img('vehiclePhoto','Sarin’ny fiara')+img('selfie','Selfie mazava');notice.textContent='Miandry fankatoavan’ny Admin ny kaonty chauffeur alohan’ny hidirana.'}function bindCamButtons(){$('[data-cam-field]').forEach(btn=>{btn.onclick=async()=>{try{const b64=await openCameraScanner(btn.dataset.camLabel,btn.dataset.camFacing,btn.dataset.camScan==='1');const f=form.elements[btn.dataset.camField];if(f)f.value=b64;const st=document.getElementById('cam_status_'+btn.dataset.camField);if(st)st.textContent='Voaray ny sary';const pv=document.getElementById('cam_prev_'+btn.dataset.camField);if(pv){pv.src=b64;pv.style.display='block';}}catch(_){}}})}const origRenderFields=renderFields;renderFields=function(){origRenderFields();bindCamButtons();};roleField.onchange=renderFields;renderFields()}
 const DEFAULT_MG_PLACES = [
   "Antananarivo Renivohitra","Antananarivo Atsimondrano","Antananarivo Avaradrano","Ambohidratrimo","Andramasina","Anjozorobe","Ankazobe","Manjakandriana",
   "Antsirabe I","Antsirabe II","Ambatolampy","Antanifotsy","Betafo","Faratsiho","Mandoto",
@@ -1348,3 +1348,61 @@ document.addEventListener("click", function (ev) {
     replaceBottomBarMojibake();
   }
 })();
+
+/* DIAMORA_CAMERA_SCAN_REGISTER */
+function openCameraScanner(label, facingMode, isScanDoc){
+  return new Promise((resolve, reject)=>{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      toast("Tsy zakain?ity fitaovana ity ny fakan-tsary mivantana.");
+      return reject(new Error("Camera unavailable"));
+    }
+    const wrap=document.createElement("div");
+    wrap.id="dm-cam-scanner";
+    wrap.style.cssText="position:fixed;inset:0;z-index:99999;background:#0b1220;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px;";
+    const scanFrame=isScanDoc
+      ? '<div style="position:absolute;inset:12%;border:2px dashed #38bdf8;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(2,6,23,0.42);"></div>'
+      : '<div style="position:absolute;inset:10% 18%;border:2px solid rgba(255,255,255,0.75);border-radius:999px;pointer-events:none;box-shadow:0 0 0 9999px rgba(2,6,23,0.35);"></div>';
+    wrap.innerHTML=
+      '<div style="display:flex;justify-content:space-between;align-items:center;">'+
+        '<b>'+(isScanDoc?'Scan Camera ? ':'Camera ? ')+esc(label)+'</b>'+
+        '<button type="button" id="dmCamCancel" style="padding:6px 12px;border-radius:8px;border:0;background:#ef4444;color:#fff;font-weight:700;">Akatona</button>'+
+      '</div>'+
+      '<div style="position:relative;flex:1;margin:12px 0;border-radius:14px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;">'+
+        '<video id="dmCamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>'+
+        scanFrame+
+      '</div>'+
+      '<div style="display:flex;justify-content:center;gap:12px;">'+
+        '<button type="button" id="dmCamSnap" style="padding:12px 22px;border-radius:999px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:15px;">'+(isScanDoc?'Alao ny Scan':'Raiso ny sary')+'</button>'+
+      '</div>';
+    document.body.appendChild(wrap);
+    let stream=null;
+    const cleanup=()=>{
+      if(stream){stream.getTracks().forEach(t=>{try{t.stop()}catch(_){}})}
+      if(wrap.parentNode)wrap.parentNode.removeChild(wrap);
+    };
+    document.getElementById("dmCamCancel").onclick=()=>{cleanup();reject(new Error("Cancelled"));};
+    navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:facingMode||"environment"}},
+      audio:false
+    }).then(s=>{
+      stream=s;
+      const vid=document.getElementById("dmCamVideo");
+      vid.srcObject=s;
+      document.getElementById("dmCamSnap").onclick=()=>{
+        const vw=vid.videoWidth||1280, vh=vid.videoHeight||720;
+        const scale=Math.min(1,1000/Math.max(vw,vh));
+        const c=document.createElement("canvas");
+        c.width=Math.round(vw*scale);
+        c.height=Math.round(vh*scale);
+        c.getContext("2d").drawImage(vid,0,0,c.width,c.height);
+        const dataUrl=c.toDataURL("image/jpeg",0.72);
+        cleanup();
+        resolve(dataUrl);
+      };
+    }).catch(err=>{
+      cleanup();
+      toast("Tsy nahazo alalana hampiasa fakan-tsary ("+(err&&err.message?err.message:"Camera")+").");
+      reject(err);
+    });
+  });
+}
