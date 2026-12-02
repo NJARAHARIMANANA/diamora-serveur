@@ -1,0 +1,700 @@
+﻿==========================================
+FICHIER: D:\DIAMORA\admin.html
+==========================================
+<!doctype html><html lang="mg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#123e35"><link rel="stylesheet" href="styles.css"><title>DiaMora — Fitantanana</title></head><body><header class="topbar"><div class="brand"><div class="brandmark">D</div>DiaMora · Fitantanana</div><a class="btn secondary" href="/">Hiverina amin’ny app</a></header><main class="main" style="max-width:900px"><div class="eyebrow">TOMPO-MARIKA</div><h1 class="heading">Fanamarinana sy licence</h1><p class="sub">Ampidiro ny fanalahidy admin. Tsy tehirizina ao amin’ny navigateur izy io.</p><div class="card"><form id="adminform"><div class="field"><label>Admin token</label><input id="token" type="password" autocomplete="off" required></div><button class="btn" type="submit">Hijery fangatahana</button></form><div id="error" class="muted"></div></div><section style="margin-top:22px"><h2 class="sectiontitle">Kaonty mpiasa miandry fanamarinana</h2><div id="accounts" class="grid" style="margin-top:12px"></div></section><section style="margin-top:24px"><h2 class="sectiontitle">Fandoavana miandry</h2><div id="licenses" class="grid" style="margin-top:12px"></div></section></main><script src="admin.js"></script></body></html>
+
+
+==========================================
+FICHIER: D:\DIAMORA\admin.js
+==========================================
+const $=s=>document.querySelector(s);let pending=[];
+function msg(text,bad=false){let e=$('#error');e.textContent=text;e.style.color=bad?'#b64d44':'#176b52'}
+async function request(url,method='GET',data){let r=await fetch(url,{method,headers:{'x-admin-token':$('#token').value,...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,cache:'no-store'}),x=await r.json().catch(()=>({error:'Tsy nahazo valiny.'}));if(!r.ok)throw Error(x.error||'Nisy olana.');return x}
+function element(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
+async function load(){try{msg('');pending=await request('/api/admin/pending');draw();msg('Hita ny fangatahana mbola miandry.')}catch(e){msg(e.message,true)}}
+function draw(){let a=$('#accounts'),l=$('#licenses');a.replaceChildren();l.replaceChildren();if(!pending.accounts.length)a.append(element('div','card muted','Tsy misy kaonty miandry.'));pending.accounts.forEach(x=>{let card=element('article','card'),row=element('div','row'),info=element('div');info.append(element('b','',x.name),element('div','muted',x.role+' · '+x.coop),element('div','muted',x.phone+' · Fiara '+(x.vehicle||'—')));row.append(info);card.append(row);for(const [key,label] of [['idFront','CIN recto'],['idBack','CIN verso'],['coopAuthorization','Autorisation koperativa'],['selfie','Selfie']]){let src=x[key];if(typeof src==='string'&&src.startsWith('data:image/jpeg;base64,')){let wrap=element('div','muted',label);let doc=document.createElement('img');doc.src=src;doc.alt=label;doc.style='width:130px;height:100px;object-fit:cover;border-radius:10px;margin:8px 8px 0 0';wrap.append(doc);card.append(wrap)}}let btn=element('button','btn','Hamarino ary ekena');btn.style.marginTop='12px';btn.onclick=async()=>{if(!confirm('Efa nohamarinina ny selfie, fiara ary koperativa ve?'))return;try{await request('/api/admin/approve-account','POST',{phone:x.phone});await load()}catch(e){msg(e.message,true)}};card.append(btn);a.append(card)});
+if(!pending.licenseRequests.length)l.append(element('div','card muted','Tsy misy fandoavana miandry.'));pending.licenseRequests.forEach(x=>{let card=element('article','card'),row=element('div','row'),info=element('div');info.append(element('b','',x.phone),element('div','muted','Ref '+x.id+' · '+new Intl.NumberFormat('fr-FR').format(x.amount)+' Ar'),element('div','muted','Mobile Money: '+x.reference));row.append(info);let days=document.createElement('input');days.type='number';days.min='1';days.max='366';days.value='30';days.setAttribute('aria-label','Isan’ny andro licence');days.style='width:100px;padding:9px;border:1px solid #dfe6e1;border-radius:9px';row.append(days);card.append(row);let btn=element('button','btn','Hamarino ary alefaso ny licence');btn.style.marginTop='12px';btn.onclick=async()=>{if(!confirm('Voamarina tamin’ny kaonty Mobile Money ofisialy ve ny fandoavana?'))return;try{await request('/api/admin/activate-license','POST',{phone:x.phone,days:+days.value,requestId:x.id});await load()}catch(e){msg(e.message,true)}};card.append(btn);l.append(card)})}
+$('#adminform').onsubmit=e=>{e.preventDefault();load()};
+
+
+==========================================
+FICHIER: D:\DIAMORA\app.js
+==========================================
+const $=s=>document.querySelector(s), $$=s=>Array.from(document.querySelectorAll(s)), KEY='diamora-app-v1';
+function seed(){let d=new Date();let tomorrow=new Date(Date.now()+86400000);return {user:null,accounts:[],trips:[{id:'D-104',from:'Antananarivo',to:'Antsirabe',date:d.toISOString().slice(0,10),time:'08:30',call:'07:00',vehicle:'1234 TAA',driver:'Jean R.',seats:22,perBench:4,fare:25000,share:10,bookings:[{name:'Miora',phone:'034 12 345 67',seat:[3,4],count:2,paid:25000,status:'confirmed'},{name:'Hery',phone:'032 44 555 10',seat:[8],count:1,paid:10000,status:'confirmed'},{name:'Fara',phone:'033 45 600 11',seat:[12],count:1,paid:25000,status:'confirmed'}]},{id:'D-105',from:'Antananarivo',to:'Fianarantsoa',date:tomorrow.toISOString().slice(0,10),time:'16:00',call:'14:30',vehicle:'4567 TBB',driver:'Lalao M.',seats:22,fare:45000,share:0,bookings:[]},{id:'D-106',from:'Antananarivo',to:'Moramanga',date:d.toISOString().slice(0,10),time:'11:00',call:'10:00',vehicle:'7890 TCC',driver:'Haja N.',kind:'parcel',seats:0,fare:0,share:0,bookings:[]}],parcels:[{id:'C-28741',item:'Boaty fanafody',weight:'2 kg',from:'Soa R.',phone:'034 00 000 01',to:'Mamy R.',place:'Antsirabe',trip:'D-104',price:8000,paid:8000,status:'Eny an-dalana',updated:new Date().toISOString()},{id:'C-44198',item:'Boaty legioma',weight:'5 kg',from:'Tovo R.',phone:'034 77 123 00',to:'Koto R.',place:'Moramanga',trip:'D-106',price:12000,paid:5000,status:'Napetraka tao anaty fiara',updated:new Date().toISOString()}],licenses:{status:'Andrana maimaim-poana',days:90}}}
+let db;try{db=JSON.parse(localStorage.getItem(KEY))||seed()}catch{db=seed()}let page='home',qfrom='',qto='';
+function save(){localStorage.setItem(KEY,JSON.stringify(db))}
+async function apiReq(url,method='GET',data){let r=await fetch(url,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:undefined,body:data?JSON.stringify(data):undefined});let x=await r.json().catch(()=>({error:'Tsy nahazo valiny avy amin’ny server.'}));if(!r.ok)throw new Error(x.error||'Nisy olana tamin’ny fifandraisana.');return x}
+async function syncRemote(){if(!db.user||!db.user.remote)return;let [t,p,c,m]=await Promise.all([apiReq('/api/trips'),apiReq('/api/parcels'),apiReq('/api/public-config'),apiReq('/api/me')]);db.trips=t.trips||[];db.parcels=p.parcels||[];db.settings=c;db.user={...m.user,remote:true};save()}
+async function enterRemote(result){db.user={...result.user,remote:true};await syncRemote();save();page='home';render()}
+function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function normPhone(n){return String(n||'').replace(/\D/g,'')}
+function cash(n){return new Intl.NumberFormat('fr-FR').format(+n||0)+' Ar'}
+function dstr(d){return new Date(d+'T00:00:00').toLocaleDateString('fr-FR',{day:'numeric',month:'short'})}
+function role(r){return ({guichet:'Guichetier',driver:'Chauffeur taxi-brousse',parcelDriver:'Chauffeur colis',passenger:'Mpandeha'})[r]||r}
+function demo(r){db.user={name:r==='guichet'?'Soa R.':r==='driver'?'Jean R.':r==='parcelDriver'?'Haja N.':'Miora R.',phone:r==='passenger'?'034 00 000 01':'034 00 000 00',role:r,coop:'Koperativa Demo',vehicle:r==='driver'?'1234 TAA':r==='parcelDriver'?'7890 TCC':''};save();page='home';render()}
+function menu(){let m=db.user.role==='guichet'?[['home','⌂','Fandraisana'],['trips','⇄','Dia sy seza'],['parcels','▣','Colis'],['license','◇','Licence']]:db.user.role==='passenger'?[['home','⌂','Fandraisana'],['search','⌕','Hijery dia'],['track','◉','Colis-ko'],['license','◇','Kaonty']]:[['home','⌂','Fandraisana'],['trips','⇄','Dia'],['parcels','▣','Colis'],['license','◇','Kaonty']];return m}
+function header(){return '<header class="topbar"><div class="brand"><div class="brandmark">D</div>DiaMora</div><div class="profile"><div class="avatar">'+esc(db.user.name[0])+'</div><span>'+esc(db.user.name)+' · '+role(db.user.role)+'</span><button class="btn small secondary" data-do="logout">Hivoaka</button></div></header>'}
+function nav(){let buttons=menu().map(x=>'<button class="navbtn '+(page===x[0]?'active':'')+'" data-page="'+x[0]+'"><span class="ico">'+x[1]+'</span>'+x[2]+'</button>').join('');return '<aside><div class="navlabel">MENU</div>'+buttons+'<div class="navlabel" style="margin-top:22px">KAONTY</div><button class="navbtn" data-page="profile"><span class="ico">◎</span>Mombamomba</button><button class="navbtn" data-do="logout"><span class="ico">↪</span>Hivoaka</button></aside>'}
+function mobileNav(){return '<nav class="mobile-nav">'+menu().map(x=>'<button class="navbtn '+(page===x[0]?'active':'')+'" data-page="'+x[0]+'"><span class="ico">'+x[1]+'</span>'+x[2]+'</button>').join('')+'</nav>'}
+function title(k){let m={home:['FAMINTINANA','Manao ahoana, '+db.user.name.split(' ')[0]+' 👋','Ity ny topimaso momba ny asa sy ny fitaterana.'],trips:['FITATERANA','Dia sy seza','Tantano ny dia, ny mpandeha ary ny seza mbola malalaka.'],parcels:['FANARAHANA','Colis','Jereo ny satan’ny entana sy ny saram-pandefasana.'],search:['FIKAROHANA','Mitadiava dia','Jereo ny dia sy ny seza malalaka. Antsoy ny guichetier raha hamandrika.'],track:['COLIS','Colis-ko','Araho amin’ny findainao ny satan’ny entana nalefanao.'],license:['KAONTY','Licence sy abonnement','Jereo ny satan’ny kaontinao.'],profile:['KAONTY','Mombamomba','Jereo ny mombamomba sy ny fiarovana ny kaontinao.']};return m[k]}
+function mineTrips(){if(db.user.role==='driver')return db.trips.filter(t=>t.vehicle===db.user.vehicle&&t.kind!=='parcel');if(db.user.role==='parcelDriver')return db.trips.filter(t=>t.vehicle===db.user.vehicle&&t.kind==='parcel');return db.trips}
+function stat(l,n,f){return '<div class="card"><div class="statlabel">'+l+'</div><div class="statnum">'+n+'</div><div class="statfoot">'+f+'</div></div>'}
+function free(t){return t.seats-t.bookings.filter(b=>b.status==='confirmed').reduce((a,b)=>a+b.count,0)}
+function triprow(t,manage){let isParcel=t.kind==='parcel';return '<div class="trip"><div><div class="route">'+esc(t.from)+' → '+esc(t.to)+'</div><div class="muted">'+dstr(t.date)+' · '+esc(t.time)+' · '+esc(t.vehicle)+'</div></div><div><span class="badge">'+(isParcel?'Dia fitaterana colis':free(t)+' / '+t.seats+' seza malalaka')+'</span></div><div><b>'+(isParcel?'Colis':cash(t.fare))+'</b><div class="muted">'+(isParcel?'Dia sy lisitry ny entana': '/ olona · '+t.bookings.filter(b=>b.status==='confirmed').length+' voamarina')+'</div></div><button class="btn small '+(manage?'':'secondary')+'" data-trip="'+t.id+'">'+(isParcel?'Colis / Lisitra':manage?'Seza / Lisitra':'Hijery')+'</button></div>'}function reservationCount(phone){if(db.user&&db.user.remote&&normPhone(db.user.phone)===normPhone(phone))return +db.user.reservations45d||0;return db.trips.flatMap(t=>t.bookings).filter(b=>b.status==='confirmed'&&normPhone(b.phone)===normPhone(phone)&&Date.now()-Date.parse(b.createdAt||new Date().toISOString())<=45*86400000).length}
+function dashStats(){let r=db.user.role,bs=db.trips.flatMap(t=>t.bookings).filter(b=>b.status==='confirmed');if(r==='passenger')return stat('Dia hita',db.trips.filter(t=>t.kind!=='parcel').length,'Antsoy ny guichetier')+stat('Réservation 45 andro',reservationCount(db.user.phone),'Voamarina amin’ny kaontinao')+stat('Colis arahina',parcelRows().length,'Satan’ny fitaterana');if(r==='guichet')return stat('Dia',db.trips.length,'Fiara sy ora iaingana')+stat('Seza voamarina',bs.reduce((a,b)=>a+b.count,0),'Amin’ny dia rehetra')+stat('Vola voaray',cash(bs.reduce((a,b)=>a+(+b.paid||0),0)),'Vola voarakitra');return stat('Dia manaraka',mineTrips().length,'Mifandray amin’ny fiaranao')+stat('Mpandeha',mineTrips().reduce((a,t)=>a+t.bookings.length,0),'Voamarina')+stat('Colis',db.parcels.length,'Satan’ny entana')}
+function home(){let r=db.user.role,ts=mineTrips();let acts=r==='guichet'?'<button class="btn" data-do="newtrip">+ Mamorona dia</button><button class="btn secondary" data-do="newparcel">+ Mandray colis</button>':r==='passenger'?'<button class="btn" data-page="search">⌕ Mitadiava dia</button><button class="btn secondary" data-page="track">◉ Araho colis</button>':'';return '<div class="row"><div><div class="eyebrow">'+title('home')[0]+'</div><h1 class="heading">'+title('home')[1]+'</h1><p class="sub">'+title('home')[2]+'</p></div><div class="toolbar">'+acts+'</div></div><div class="grid stats">'+dashStats()+'</div><div class="card"><div class="row"><h2 class="sectiontitle">'+(r==='passenger'?'Dia azo jerena':'Dia manaraka')+'</h2><button class="btn small secondary" data-page="'+(r==='passenger'?'search':'trips')+'">Hijery rehetra →</button></div><div class="triplist">'+(ts.slice(0,3).map(t=>triprow(t,r!=='passenger')).join('')||'<div class="empty">Tsy mbola misy dia.</div>')+'</div></div>'+(r==='guichet'?'<div class="notice">Ny guichetier no mampiditra sy manamarina réservation rehefa avy niantso ny mpandeha.</div>':'')}
+function tripsPage(){let r=db.user.role,list=r==='passenger'?db.trips:mineTrips();return '<div class="row"><div><div class="eyebrow">'+title('trips')[0]+'</div><h1 class="heading">'+title('trips')[1]+'</h1><p class="sub">'+title('trips')[2]+'</p></div>'+(r==='guichet'?'<button class="btn" data-do="newtrip">+ Mamorona dia</button>':'')+'</div><div class="card"><div class="triplist">'+(list.map(t=>triprow(t,r!=='passenger')).join('')||'<div class="empty">Tsy misy dia.</div>')+'</div></div>'}
+function parcelRows(){let ps=db.parcels,r=db.user.role;if(r==='passenger')ps=ps.filter(p=>p.phone===db.user.phone);if(r==='parcelDriver')ps=ps.filter(p=>db.trips.some(t=>t.id===p.trip&&t.vehicle===db.user.vehicle));return ps}
+function parcelsPage(){let r=db.user.role;return '<div class="row"><div><div class="eyebrow">'+title('parcels')[0]+'</div><h1 class="heading">'+title('parcels')[1]+'</h1><p class="sub">'+title('parcels')[2]+'</p></div>'+(r==='guichet'?'<button class="btn" data-do="newparcel">+ Mandray colis</button>':'')+'</div><div class="card">'+(parcelRows().map(p=>'<div class="parcel"><div><div class="row" style="justify-content:flex-start"><b>'+esc(p.item)+'</b><span class="badge '+(p.paid<p.price?'wait':'')+'">'+esc(p.status)+'</span></div><div class="muted">'+esc(p.id)+' · '+esc(p.from)+' → '+esc(p.place)+' · '+esc(p.weight)+'</div><div class="muted">Mpandray: '+esc(p.to)+' · '+(p.paid<p.price?'Mbola tsy voaloa':'Voaloa')+' · '+cash(p.price)+'</div></div><button class="btn small secondary" data-parcel="'+p.id+'">Antsipiriany</button></div>').join('')||'<div class="empty">Tsy mbola misy colis aseho.</div>')+'</div>'}
+function searchPage(){let list=db.trips.filter(t=>t.kind!=='parcel'&&(!qfrom||t.from.toLowerCase().includes(qfrom.toLowerCase()))&&(!qto||t.to.toLowerCase().includes(qto.toLowerCase())));return '<div class="eyebrow">'+title('search')[0]+'</div><h1 class="heading">'+title('search')[1]+'</h1><p class="sub">'+title('search')[2]+'</p><div class="card search"><div class="field"><label>Fiaingana</label><input id="qfrom" value="'+esc(qfrom)+'" placeholder="Antananarivo"></div><div class="field"><label>Toerana haleha</label><input id="qto" value="'+esc(qto)+'" placeholder="Antsirabe"></div><button class="btn" data-do="search">Tadiavo</button></div><div class="card" style="margin-top:14px"><div class="triplist">'+(list.map(t=>triprow(t,false)).join('')||'<div class="empty">Tsy nahita dia.</div>')+'</div></div><div class="notice">Ny fijerena seza dia tsy mamandrika azy. Antsoy ny guichetier; izy no mampiditra sy manamafy réservation.</div>'}
+function licenseExpired(){if(!db.user||!db.user.remote||db.user.role==='passenger')return false;let sub=Date.parse(db.user.subUntil||'');if(sub>Date.now())return false;let trial=Date.parse(db.user.trialUntil||'');return !trial||trial<=Date.now()}
+function licensePage(){let passenger=db.user.role==='passenger',count=db.user.remote?(+db.user.reservations45d||0):reservationCount(db.user.phone),days=db.user.remote?Math.max(0,Math.ceil((Date.parse(db.user.trialUntil||0)-Date.now())/86400000)):db.licenses.days,active=db.user.subUntil&&Date.parse(db.user.subUntil)>Date.now(),status=active?'Abonnement manankery':passenger?(count>=6?'Mila abonnement':'Maimaim-poana'):licenseExpired()?'Lany ny licence':'Andrana maimaim-poana',cfg=db.settings||{},payment=cfg.account?'<div class="notice">Fandoavana amin’ny '+esc(cfg.operator||'Mobile Money')+': <b>'+esc(cfg.account)+'</b>'+(cfg.price?' · '+cash(cfg.price)+'/volana':'')+'</div>':'<div class="notice">Tsy mbola napetraka eto ny kaonty Mobile Money sy ny sarany ofisialy. Aza mandefa vola amin’ny kaonty tsy voamarina.</div>',contact=cfg.supportPhone?'<p><a class="btn small secondary" href="https://wa.me/'+esc(cfg.supportPhone)+'">WhatsApp ny mpitantana</a></p>':'';return '<div class="eyebrow">'+title('license')[0]+'</div><h1 class="heading">'+title('license')[1]+'</h1><p class="sub">'+title('license')[2]+'</p><div class="card" style="max-width:700px"><div class="row"><div><div class="statlabel">Satan’ny kaonty</div><h3>'+status+'</h3></div><span class="badge">'+(passenger?count+' / 6 réservation · 45 andro':active?'Manankery hatramin’ny '+new Date(db.user.subUntil).toLocaleDateString('fr-FR'):days+' andro sisa')+'</span></div><div class="notice">Guichetier sy chauffeur: maimaim-poana mandritra ny 90 andro voalohany, avy eo licence. Mpandeha: maimaim-poana; rehefa mihoatra ny 6 réservation voamarina tao anatin’ny 45 andro dia mila abonnement isam-bolana.</div><h3 class="sectiontitle" style="margin-top:22px">Fandoavana licence</h3><p class="muted">Aloavy amin’ny Mobile Money ny sarany araka ny toromarika ofisialy. Ampidiro ny vola sy ny référence avy amin’ny porofo; hohamarinin’ny mpitantana alohan’ny hampandehanana ny licence.</p>'+payment+'<p><button class="btn secondary" data-do="license">Mandefa fangatahana licence</button></p>'+contact+'<p class="muted">Tsy tafiditra ny fandoavana mandeha ho azy. Ny fangatahana dia tsy manokatra licence raha tsy voamarina.</p></div>'}
+function profilePage(){return '<div class="eyebrow">KAONTY</div><h1 class="heading">Mombamomba</h1><p class="sub">Mifamatotra amin’ny laharana finday tokana ny kaontinao.</p><div class="card" style="max-width:600px"><form id="profileform"><div class="formgrid"><div class="field"><label>Anarana sy fanampin’anarana</label><input name="name" value="'+esc(db.user.name)+'" required></div><div class="field"><label>Laharana finday</label><input disabled value="'+esc(db.user.phone)+'"></div><div class="field"><label>Anjara asa</label><input disabled value="'+role(db.user.role)+'"></div><div class="field"><label>Koperativa</label><input disabled value="'+esc(db.user.coop||'')+'"></div><div class="field"><label>Laharana fiara</label><input disabled value="'+esc(db.user.vehicle||'—')+'"></div>'+(db.user.remote?'<div class="field"><label>Mot de passe ankehitriny</label><input name="currentPass" type="password" required></div>':'')+'</div><button class="btn" type="button" data-do="profile-save">Tehirizo ny anarana</button></form><div class="notice">Tsy mamorona kaonty vaovao ny fanovana anarana. Mbola mila fanamarinana SMS ny fanovana laharana finday; tsy mandeha izany raha mbola tsy mifandray ny SMS provider.</div></div>'}function body(){if(page==='home')return home();if(page==='trips')return tripsPage();if(page==='parcels'||page==='track')return parcelsPage();if(page==='search')return searchPage();if(page==='license')return licensePage();return profilePage()}
+function login(){return '<main class="loginbg"><div class="loginbox"><div class="brand"><div class="brandmark">D</div>DiaMora</div><h1>Fitaterana milamina.</h1><p>Midira amin’ny laharan-telefaona sy mot de passe. Ity dia dika andrana.</p><div class="field"><label>Laharana finday</label><input id="phone" inputmode="tel" placeholder="034 00 000 00"></div><div class="field"><label>Mot de passe</label><input id="password" type="password" placeholder="••••••••"></div><button class="btn" style="width:100%" data-do="login">Hiditra</button><div class="row" style="margin-top:12px"><button class="btn small secondary" data-do="register">Mamorona kaonty</button><button class="btn small outline" data-do="forgot">Adino ny mot de passe?</button></div><div class="divider">ANDRAMO NY KAONTY DEMO</div><div class="demogrid">'+[['guichet','Guichetier'],['driver','Chauffeur taxi-brousse'],['parcelDriver','Chauffeur colis'],['passenger','Mpandeha']].map(x=>'<button class="btn secondary" data-demo="'+x[0]+'">'+x[1]+'</button>').join('')+'</div><p class="muted">Angona tehirizina eto amin’ity fitaovana ity ihany.</p></div></main>'}
+function render(){let root=$('#app');if(!db.user){root.innerHTML=login()}else{if(licenseExpired()&&page!=='license')page='license';root.innerHTML='<div class="shell">'+header()+'<div class="layout">'+nav()+'<main class="main">'+body()+'</main></div>'+mobileNav()+'</div>'}bind()}function bind(){ $$('[data-page]').forEach(b=>b.onclick=()=>{page=b.dataset.page;render()});$$('[data-demo]').forEach(b=>b.onclick=()=>demo(b.dataset.demo));$$('[data-do]').forEach(b=>b.onclick=()=>action(b.dataset.do));$$('[data-trip]').forEach(b=>b.onclick=()=>openTrip(b.dataset.trip));$$('[data-parcel]').forEach(b=>b.onclick=()=>openParcel(b.dataset.parcel));$$('[data-seat]').forEach(b=>b.onclick=()=>pickSeat(+b.dataset.seat));$$('[data-occupied]').forEach(b=>b.onclick=()=>occupied(+b.dataset.occupied,t.id));let f=$('#qfrom'),t=$('#qto');if(f)f.oninput=()=>qfrom=f.value;if(t)t.oninput=()=>qto=t.value}
+let toastTimer;function toast(s){let n=document.createElement('div');n.className='toast';n.textContent=s;document.body.append(n);clearTimeout(toastTimer);toastTimer=setTimeout(()=>n.remove(),2800)}
+function requestLicense(){if(!db.user.remote)return toast('Demo ihany: tsy misy fangatahana alefa.');let cfg=db.settings||{};modal('Fangatahana licence','<form id="lf"><div class="notice">Ampidiro ny vola sy ny référence hita amin’ny porofo. Tsy ekena ho azy ny fandoavana.</div><div class="field" style="margin-top:12px"><label>Vola nalefa (Ar)</label><input name="amount" type="number" min="1" value="'+(+cfg.price||'')+'" required></div><div class="field"><label>Référence Mobile Money</label><input name="reference" required></div></form>','Alefa amin’ny mpitantana',async d=>{let f=Object.fromEntries(new FormData($('#lf')));try{let x=await apiReq('/api/license-requests','POST',{amount:+f.amount,reference:f.reference});d.close();toast('Voaray ny fangatahana '+x.request.id+'. Miandry fanamarinana.')}catch(e){toast(e.message)}})}
+async function saveProfile(){let f=$('#profileform'),name=f.elements.name.value.trim(),currentPass=f.elements.currentPass?f.elements.currentPass.value:'';if(name.length<2)return toast('Ampidiro ny anarana.');if(db.user.remote){try{let x=await apiReq('/api/profile','PATCH',{name,currentPass});db.user={...db.user,...x.user,remote:true}}catch(e){return toast(e.message)}}else db.user.name=name;save();render();toast('Voatahiry ny anarana ao amin’ilay kaonty.')}
+function action(a){if(a==='logout'){let remote=db.user&&db.user.remote;if(remote){apiReq('/api/logout','POST').catch(()=>{});db=seed()}else db.user=null;save();render()}if(a==='newtrip')newTrip();if(a==='newparcel')newParcel();if(a==='search'){qfrom=$('#qfrom').value;qto=$('#qto').value;render()}if(a==='login')doLogin();if(a==='register')register();if(a==='forgot')toast('Amin’ny dika tena izy dia halefa SMS misy kaody fanamarinana.');if(a==='license')requestLicense();if(a==='profile-save')saveProfile()}
+async function doLogin(){let p=$('#phone').value,pass=$('#password').value;try{let x=await apiReq('/api/login','POST',{phone:p,pass});await enterRemote(x)}catch(e){let a=db.accounts.find(x=>normPhone(x.phone)===normPhone(p)&&x.pass===pass);if(a){db.user=a;save();render()}else toast(e.message||'Tsy hita ny kaonty. Andramo ny demo.')}}function modal(title,content,button,fn){let d=$('#modal');d.innerHTML='<div class="modalhead"><b>'+title+'</b><button class="close" data-close>×</button></div><div class="modalbody">'+content+'</div><div class="modalfoot"><button class="btn outline" data-close>Hiverina</button><button class="btn" id="modalok">'+button+'</button></div>';if(!d.open)d.showModal();$('[data-close]').forEach(x=>x.onclick=()=>d.close());$('#modalok').onclick=async()=>{let form=d.querySelector('form');if(form&&!form.reportValidity())return;let b=$('#modalok');b.disabled=true;try{await fn(d)}finally{if(d.open)b.disabled=false}}}
+function imageData(file){return new Promise((resolve,reject)=>{let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let scale=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.68))};img.onerror=reject;img.src=url})}
+function register(){let html='<form id="rf"><div class="field"><label>Anjara asa</label><select name="role" id="regrole" required><option value="" selected disabled>Safidio ny anjara asa</option><option value="guichet">Guichetier</option><option value="driver">Chauffeur taxi-brousse</option><option value="parcelDriver">Chauffeur colis</option><option value="passenger">Mpandeha</option></select></div><div id="regfields" class="formgrid" style="margin-top:12px"></div><div class="notice" id="regnotice">Safidio aloha ny anjara asa.</div></form>';modal('Mamorona kaonty',html,'Misoratra anarana',async d=>{let form=$('#rf'),a=Object.fromEntries(new FormData(form));for(let k of ['idFront','idBack','coopAuthorization','driverLicense','vehiclePhoto']){let el=form.elements[k];if(el&&el.files[0])a[k]=await imageData(el.files[0])}try{let x=await apiReq('/api/register','POST',a);if(x.pending){d.close();toast(x.message);return}await enterRemote(x);d.close();toast('Vita ny kaonty.')}catch(e){toast(e.message)}});let roleField=$('#regrole'),container=$('#regfields'),notice=$('#regnotice');function renderFields(){let r=roleField.value;if(!r){container.innerHTML='';notice.textContent='Safidio aloha ny anjara asa.';return}let base='<div class="field wide"><label>Anarana sy fanampin’anarana</label><input name="name" required></div><div class="field"><label>Laharana finday</label><input name="phone" type="tel" inputmode="tel" required></div><div class="field"><label>Mot de passe (8 farafahakeliny)</label><input name="pass" type="password" minlength="8" required></div>';let img=(n,l)=>'<div class="field"><label>'+l+'</label><input name="'+n+'" type="file" accept="image/*" capture="environment" required></div>';if(r==='passenger'){container.innerHTML=base;notice.textContent='Maimaim-poana ny kaonty mpandeha.';return}if(r==='guichet'){container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Toerana iasany</label><input name="workplace" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('coopAuthorization','Taratasy fahazoan-dalana avy amin’ny koperativa')+img('selfie','Selfie mazava');notice.textContent='Ny Admin ihany no manamarina ny kaonty guichetier.';return}container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Laharan’ny fiara</label><input name="vehicle" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('driverLicense','Permis de conduire')+img('vehiclePhoto','Sarin’ny fiara')+img('selfie','Selfie mazava');notice.textContent='Afaka miditra avy hatrany ny chauffeur rehefa vita ny fisoratana anarana.'}roleField.onchange=renderFields;renderFields()}
+function newTrip(){if(db.user.role!=='guichet')return toast('Guichetier ihany no mamorona dia.');let today=new Date().toISOString().slice(0,10);modal('Mamorona dia','<form id="tf"><div class="formgrid"><div class="field"><label>Karazana dia</label><select name="kind" id="tripkind"><option value="taxi">Taxi-brousse</option><option value="parcel">Fitaterana colis</option></select></div><div class="field"><label>Laharana fiara</label><input name="vehicle" id="vehicleinput" required placeholder="1234 TAA"></div><div class="field"><label>Chauffeur</label><input name="driver" id="driverinput"></div><div class="field"><label>Fiaingana</label><input name="from" required></div><div class="field"><label>Toerana haleha</label><input name="to" required></div><div class="field"><label>Daty</label><input name="date" type="date" value="'+today+'" required></div><div class="field"><label>Ora iaingana</label><input name="time" type="time" value="08:30"></div><div class="field"><label>Ora hanaovana antso</label><input name="call" type="time" value="07:00"></div><div class="field\" id=\"seatfield\"><label>Isan’ny seza</label><input name="seats" type="number" value="22" min="2"></div><div class=\"field\" id=\"benchfield\"><label>Seza isaky ny banquette</label><input name=\"perBench\" type=\"number\" value=\"4\" min=\"1\" max=\"8\"></div><div class="field\" id=\"farefield\"><label>Sarandalana (Ar)</label><input name="fare" type="number" value="25000" min="0"></div><div class="field"><label>Anjara guichetier (%)</label><input name="share" type="number" value="0" min="0" max="100"></div></div></form>','Avoaka ny dia',async d=>{let x=Object.fromEntries(new FormData($('#tf')));x.seats=x.kind==='parcel'?0:+x.seats;x.perBench=x.kind==='parcel'?0:+x.perBench;x.fare=x.kind==='parcel'?0:+x.fare;x.share=+x.share;if(db.user.remote){try{await apiReq('/api/trips','POST',x);await syncRemote()}catch(e){return toast(e.message)}}else{x.id='D-'+Math.floor(100+Math.random()*899);x.bookings=[];db.trips.unshift(x);save()}d.close();page='trips';render();toast('Voatahiry ny dia.')});if(db.user.remote)$('#driverinput').disabled=true;let lookup=async()=>{let plate=$('#vehicleinput').value;if(db.user.remote){$('#driverinput').value='Mitady chauffeur…';try{let x=await apiReq('/api/vehicles/lookup?plate='+encodeURIComponent(plate)+'&kind='+$('#tripkind').value);$('#driverinput').value=x.driver?x.driver.name:'Tsy misy chauffeur voamarina'}catch(e){$('#driverinput').value=''}}};$('#vehicleinput').onchange=lookup;$('#tripkind').onchange=()=>{let parcel=$('#tripkind').value==='parcel';$('#seatfield').style.display=parcel?'none':'';$('#benchfield').style.display=parcel?'none':'';$('#farefield').style.display=parcel?'none':'';lookup()}}
+function newParcel(){if(db.user.role!=='guichet')return toast('Ny guichetier no mandray colis.');let options=db.trips.map(t=>'<option value="'+t.id+'">'+esc(t.from)+' → '+esc(t.to)+' · '+esc(t.vehicle)+'</option>').join('');modal('Mandray colis','<form id="pf"><div class="formgrid"><div class="field"><label>Anaran’entana</label><input name="item" required></div><div class="field"><label>Lanja</label><input name="weight" placeholder="2 kg"></div><div class="field"><label>Mpandefa</label><input name="from" required></div><div class="field"><label>Findain’ny mpandefa</label><input name="phone" required></div><div class="field"><label>Mpandray</label><input name="to" required></div><div class="field"><label>Toerana hametrahana</label><input name="place" required></div><div class="field"><label>Dia</label><select name="trip" required>'+options+'</select></div><div class="field"><label>Sarany (Ar)</label><input name="price" type="number" min="0" required></div><div class="field"><label>Vola voaloa (Ar)</label><input name="paid" type="number" min="0" value="0"></div><div class="field"><label>Sarin’ny colis</label><input type="file" name="photo" accept="image/*" capture="environment"></div></div><div class="notice">Ny mpandefa colis no mandoa ny sarany. Hotehirizina amin’ny server na amin’ity fitaovana ity ny sary, arakaraka ny kaonty ampiasaina.</div></form>','Tehirizo',async d=>{let p=Object.fromEntries(new FormData($('#pf'))),file=$('#pf [name=photo]').files[0];p.price=+p.price;p.paid=+p.paid;if(file)p.photo=await imageData(file);if(db.user.remote){try{await apiReq('/api/parcels','POST',p);await syncRemote()}catch(e){return toast(e.message)}}else{p.id='C-'+Math.floor(10000+Math.random()*89999);p.status='Voaray tao amin’ny guichet';p.updated=new Date().toISOString();db.parcels.unshift(p);save()}d.close();page='parcels';render();toast('Voatahiry ny colis.')})}function occupiedMap(t){let map={};t.bookings.filter(b=>b.status==='confirmed').forEach(b=>b.seat.forEach(n=>map[n]=b));return map}
+function seatgrid(t,read,showNames){let map=occupiedMap(t),per=Math.max(1,+t.perBench||4),html='<div class="seatfront">EO ALOHA · '+esc(t.vehicle)+'</div><div class="seatrows">',rows=Math.ceil(Math.max(0,t.seats-2)/per);for(let r=0;r<rows;r++){html+='<div class="seatrow" style="grid-template-columns:repeat('+per+',minmax(0,1fr))">';for(let c=0;c<per;c++){let n=r*per+c+1;if(n>t.seats-2)continue;html+=seatCell(n,map,read,showNames)}html+='</div>'}html+='<div class="seatrow front">'+seatCell(t.seats-1,map,read,showNames)+seatCell(t.seats,map,read,showNames)+'</div></div>';return html}function seatCell(n,map,read,showNames){let b=map[n];if(b)return '<button class="seat taken" '+(showNames?'data-occupied="'+n+'"':'')+'>'+n+(showNames?'<small>'+esc(b.name||'Voamarina')+'</small>':'')+'</button>';return '<button class="seat free" '+(read?'':'data-seat="'+n+'"')+'>'+n+'</button>'}
+function totals(t){let bs=t.bookings.filter(b=>b.status==='confirmed'),fare=bs.reduce((a,b)=>a+t.fare*b.count,0),paid=bs.reduce((a,b)=>a+(+b.paid||0),0);return {fare,paid,due:Math.max(0,fare-paid),refund:Math.max(0,paid-fare),share:Math.round(fare*(+t.share||0)/100)}}
+let selecting=[];
+function openTrip(id){let t=db.trips.find(x=>x.id===id);if(!t)return;if(t.kind==='parcel'){let items=db.parcels.filter(p=>p.trip===t.id);let rows=items.map(p=>'<div class="parcel"><div><b>'+esc(p.item)+'</b><div class="muted">'+esc(p.id)+' · '+esc(p.from)+' → '+esc(p.place)+' · '+esc(p.weight)+'</div><div class="muted">'+esc(p.status)+' · '+cash(p.price)+' · '+(p.paid<p.price?'Mbola tsy voaloa':'Voaloa')+'</div></div><button class="btn small secondary" data-parcel="'+p.id+'">Antsipiriany</button></div>').join('');modal(esc(t.from)+' → '+esc(t.to),'<div class="muted">'+dstr(t.date)+' · '+esc(t.time)+' · Fiara '+esc(t.vehicle)+' · Chauffeur '+esc(t.driver)+'</div><h3 class="sectiontitle" style="margin-top:17px">Colis amin’ity dia ity</h3>'+ (rows||'<div class="empty">Mbola tsy misy colis mifandray amin’ity dia ity.</div>'),db.user.role==='guichet'?'Hiverina':'Akatona',d=>d.close());$$('[data-parcel]').forEach(b=>b.onclick=()=>openParcel(b.dataset.parcel));return}
+let r=db.user.role,can=r==='guichet',staff=can||r==='driver';selecting=[];let sum=totals(t),list=staff?t.bookings.filter(b=>b.status==='confirmed').map(b=>'<div class="parcel"><div><b>'+esc(b.name||'Mpandeha')+'</b><div class="muted">'+(can?esc(b.phone)+' · ':'')+'Seza '+b.seat.join(', ')+' · '+b.count+' olona</div><div class="muted">Saran-dalana '+cash(t.fare*b.count)+' · Voaloa '+cash(b.paid)+' · '+(b.paid>t.fare*b.count?'Averina '+cash(b.paid-t.fare*b.count):'Sisa '+cash(t.fare*b.count-b.paid))+'</div></div>'+(can?'<span class="badge">Voamarina</span>':'')+'</div>').join(''):'<div class="notice">Tsy aseho amin’ny mpandeha hafa ny anarana sy ny antsipirian’ny famandrihana.</div>';let summary=staff?'<div class="grid stats" style="grid-template-columns:repeat(2,1fr);margin:16px 0">'+stat('Sarandalana voarakitra',cash(sum.fare),'Mpandeha voamarina')+stat('Vola voaray',cash(sum.paid),'Tsy azo ovain’ny chauffeur')+stat('Vola mbola aloa',cash(sum.due),sum.refund?'Vola averina '+cash(sum.refund):'Araka ny sarandalana')+stat('Anjara guichetier',cash(sum.share),'Taha '+(+t.share||0)+'%')+'</div>':'';let content='<div class="row"><div><b>'+dstr(t.date)+' · '+esc(t.time)+'</b><div class="muted">Antso '+esc(t.call)+' · '+esc(t.vehicle)+' · '+cash(t.fare)+'/olona</div></div><span class="badge">'+free(t)+' malalaka</span></div><div class="seatlayout" id="seatgrid">'+seatgrid(t,!can,staff)+'</div><div class="legend"><span><i class="dot"></i>Malalaka</span><span><i class="dot taken"></i>Voamarina</span></div>'+(can?'<div id="selinfo" class="notice">Safidio seza iray na maromaro rehefa avy niantso ny mpandeha.</div>':'')+summary+'<h3 class="sectiontitle" style="margin-top:17px">'+(staff?'Lisitra ho entina':'Fampahalalana')+'</h3>'+list;modal(esc(t.from)+' → '+esc(t.to),content,can?'Ampidiro reservation':'Akatona',d=>{if(!can){d.close();return}if(!selecting.length)return toast('Safidio aloha ny seza.');bookingForm(t,d)});if(can){bindModalSeats(t);$$('[data-occupied]').forEach(b=>b.onclick=()=>occupied(+b.dataset.occupied,t.id))}}function bindModalSeats(t){$$('[data-seat]').forEach(b=>b.onclick=()=>{let n=+b.dataset.seat;selecting=selecting.includes(n)?selecting.filter(x=>x!==n):selecting.concat(n);b.classList.toggle('waiting',selecting.includes(n));$('#selinfo').textContent='Seza '+selecting.slice().sort((a,b)=>a-b).join(', ')+' · '+selecting.length+' olona · '+cash(t.fare*selecting.length)})}
+function bookingForm(t,d){let seats=selecting.slice().sort((a,b)=>a-b);let content='<form id="bf"><div class="notice">Seza '+seats.join(', ')+' · '+seats.length+' olona · '+cash(t.fare*seats.length)+'. Ampidiro rehefa avy niantso.</div><div class="formgrid" style="margin-top:12px"><div class="field"><label>Anarana (tsy voatery)</label><input name="name"></div><div class="field"><label>Fanampin’anarana</label><input name="surname"></div><div class="field"><label>Laharana finday</label><input name="phone" required></div><div class="field"><label>Vola voaloa (Ar)</label><input name="paid" type="number" value="0" min="0"></div><div class="field"><label>CIN (tsy voatery)</label><input name="cin"></div><div class="field"><label>Adiresy (tsy voatery)</label><input name="address"></div></div></form>';modal('Fiche mpandeha',content,'Hamafiso',async m=>{let f=new FormData($('#bf')),name=(f.get('name')+' '+f.get('surname')).trim(),phoneValue=normPhone(f.get('phone'));if(!phoneValue)return toast('Ampidiro ny laharana finday.');if(!db.user.remote){let passenger=db.accounts.find(a=>normPhone(a.phone)===phoneValue&&a.role==='passenger');if(passenger&&reservationCount(phoneValue)>=6&&(!passenger.subUntil||Date.parse(passenger.subUntil)<Date.now()))return toast('Efa mihoatra ny 6 réservation tao anatin’ny 45 andro. Mila abonnement ny mpandeha.');if(seats.some(n=>occupiedMap(t)[n]))return toast('Efa voafandrika ny seza iray.');t.bookings.push({id:'R-'+Date.now(),name,phone:phoneValue,seat:seats,count:seats.length,paid:+f.get('paid'),createdAt:new Date().toISOString(),cin:f.get('cin'),address:f.get('address'),status:'confirmed'});save()}else{try{await apiReq('/api/trips/'+encodeURIComponent(t.id)+'/bookings','POST',{name,phone:phoneValue,seat:seats,paid:+f.get('paid'),cin:f.get('cin'),address:f.get('address')});await syncRemote()}catch(e){return toast(e.message)}}m.close();openTrip(t.id);toast('Voamarina ny réservation.')})}function occupied(n,id){let t=db.trips.find(x=>x.id===id&&x.bookings.some(b=>b.seat.includes(n)&&b.status==='confirmed'));if(!t)return;let b=t.bookings.find(x=>x.seat.includes(n)&&x.status==='confirmed');let actions='<div class="notice">Seza '+n+' · '+esc(b.name)+' · '+esc(b.phone)+'</div><div class="toolbar" style="margin-top:14px"><a class="btn" href="tel:'+esc(b.phone)+'">Hiantso</a><a class="btn secondary" href="sms:'+esc(b.phone)+'">Handefa SMS</a><button class="btn outline" id="editbook">Hanova</button><button class="btn small" style="background:#fff0ed;color:#b64d44" id="cancelbook">Hanafoana</button></div>';modal('Réservation voamarina',actions,'Akatona',d=>d.close());$('#editbook').onclick=()=>editBooking(t,b);$('#cancelbook').onclick=async()=>{if(!confirm('Hanafoana ny réservation sy hanafaka ny seza ve?'))return;if(db.user.remote){try{await apiReq('/api/bookings/'+encodeURIComponent(b.id),'PATCH',{status:'cancelled'});await syncRemote()}catch(e){return toast(e.message)}}else{b.status='cancelled';b.cancelledAt=new Date().toISOString();save()}$('#modal').close();openTrip(t.id);toast('Nofoanana ny réservation.')}}function editBooking(t,b){let html='<form id="ef"><div class="field"><label>Anarana</label><input name="name" value="'+esc(b.name)+'"></div><div class="field"><label>Finday</label><input name="phone" value="'+esc(b.phone)+'" required></div><div class="field"><label>Vola voaloa (Ar)</label><input name="paid" type="number" value="'+(+b.paid||0)+'" min="0"></div><div class="field"><label>Seza (misaraka faingo)</label><input name="seat" value="'+b.seat.join(',')+'"></div></form>';modal('Hanova réservation',html,'Tehirizo',async d=>{let x=Object.fromEntries(new FormData($('#ef'))),nums=x.seat.split(',').map(v=>Number(v.trim())).filter(Boolean);if(nums.length!==b.count||new Set(nums).size!==nums.length)return toast('Ataovy mitovy amin’ny isan’ny olona ny seza, ary aza averina ny laharana.');if(nums.some(n=>n<1||n>t.seats||t.bookings.some(other=>other!==b&&other.status==='confirmed'&&other.seat.includes(n))))return toast('Misy seza efa voafandrika na tsy mety.');if(db.user.remote){try{await apiReq('/api/bookings/'+encodeURIComponent(b.id),'PATCH',{name:x.name,phone:normPhone(x.phone),paid:+x.paid,seat:nums});await syncRemote()}catch(e){return toast(e.message)}}else{b.name=x.name;b.phone=normPhone(x.phone);b.paid=+x.paid;b.seat=nums;save()}d.close();openTrip(t.id);toast('Novaina ny fiche.')})}function openParcel(id){let p=db.parcels.find(x=>x.id===id),statuses=['Voaray tao amin’ny guichet','Napetraka tao anaty fiara','Eny an-dalana','Tonga','Nalain’ny mpandray'],pos=statuses.indexOf(p.status),can=['guichet','parcelDriver'].includes(db.user.role);let html=(p.photo?'<img src="'+esc(p.photo)+'" alt="Sarin’ny colis" style="width:100%;max-height:210px;object-fit:cover;border-radius:12px;margin-bottom:12px">':'')+'<div class="row"><b>'+esc(p.item)+'</b><span class="badge">'+esc(p.status)+'</span></div><p class="muted">'+esc(p.weight)+' · '+esc(p.from)+' → '+esc(p.place)+' · Mpandray '+esc(p.to)+'</p><p class="muted">Sarany '+cash(p.price)+' · Voaloa '+cash(p.paid)+' · '+(p.paid<p.price?'Mbola tsy voaloa':'Voaloa')+'</p><div class="timeline">'+statuses.map((s,i)=>'<div class="step '+(i<=pos?'done':'')+'">'+s+'</div>').join('')+'</div>'+(can?'<div class="field"><label>Hanavao sata</label><select id="pstatus">'+statuses.map(s=>'<option '+(p.status===s?'selected':'')+'>'+s+'</option>').join('')+'</select></div>':'<div class="notice">Ity ny sata farany voarakitra. Ny mpiasan’ny koperativa no manavao azy.</div>');modal('Colis '+esc(p.id),html,can?'Tehirizo sata':'Akatona',async d=>{if(can){let status=$('#pstatus').value;if(db.user.remote){try{await apiReq('/api/parcels/'+encodeURIComponent(p.id),'PATCH',{status});await syncRemote()}catch(e){return toast(e.message)}}else{p.status=status;p.updated=new Date().toISOString();save()}render()}d.close()})}
+
+if(db.user&&db.user.remote){apiReq('/api/me').then(async x=>{db.user={...x.user,remote:true};await syncRemote();render()}).catch(()=>{db=seed();save();render()})}else render();
+setInterval(async()=>{if(!db.user||!db.user.remote||!['home','trips','parcels','track','search','license'].includes(page)||$('#modal')?.open)return;let tag=document.activeElement&&document.activeElement.tagName;if(['INPUT','SELECT','TEXTAREA'].includes(tag))return;let y=window.scrollY;try{await syncRemote();render();window.scrollTo(0,y)}catch(e){}},30000);
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\data\store.json
+==========================================
+{
+  "accounts": [],
+  "trips": [],
+  "parcels": [],
+  "audit": [],
+  "licenseRequests": []
+}
+
+
+==========================================
+FICHIER: D:\DIAMORA\DINGANA-ALOHA-NY-FAMOAHANA.md
+==========================================
+# Dingana sisa alohan’ny famoahana ho an’ny besinimaro
+
+## Efa tafiditra amin’ny MVP
+
+- Interface PWA mifanaraka amin’ny finday sy ordinatera.
+- Login amin’ny laharana finday sy mot de passe; scrypt password hashing ao amin’ny server.
+- Fisakanana laharana finday miverina misoratra; kaontin’ny chauffeur mifamatotra amin’ny fiara.
+- Tahiry JSON maharitra sy API mitaky session cookie HttpOnly.
+- Fanavahana andraikitra sy koperativa; seza tsy omena indroa amin’ny server.
+- Fampidirana réservation ataon’ny guichetier ihany; lisitra read-only ho an’ny chauffeur.
+- Fiarovana amin’ny fampisehoana ny anaran’ny mpandeha sy laharany amin’ny mpandeha hafa.
+- Fiche colis, sary, satan’ny dia, fanarahana ary fanamarinana izay afaka manova.
+- Kajy vola voaray, vola sisa/averina ary anjara guichetier.
+- Fitsipika 6 réservation voamarina/45 andro sy fe-potoana andrana 90 andro.
+- Fangatahana licence, config Mobile Money ary API admin hanamafisana licence amin’ny tanana.
+- Famelombelomana data isaky ny 30 segondra rehefa misokatra ny kaonty server.
+
+## Fanamarinana amin’izao
+
+- Ny kaonty **Demo** dia natao hijerena ny interface fotsiny; mijanona amin’ilay fitaovana nampidirana azy ny angona. Mampiasà kaonty tena izy raha ilaina ny fifampizarana amin’ny finday hafa.
+- Hita tamin’ny fanamarinana ny server mandeha izao fa tsy mbola napetraka ny `DIAMORA_ADMIN_TOKEN` (valiny 503). Nampidirina tao amin’ny kinova nohavaozina ny fanalahidy kisendrasendra ho an’ny fampiasana andrana eo an-toerana; miseho ao amin’ny varavarankelin’ny server izany rehefa averina alefa. Ho an’ny hosting production dia tsy maintsy apetraka misaraka ho tsiambaratelo izy.
+- Manomboka amin’ny datin’ny fankatoavan’ny koperativa ny 90 andro andrana. Mila averina alefa ny server vao mihatra amin’ny dingana efa mandeha ilay fanitsiana.
+- Mbola tsy tafiditra ny SMS/OTP sy ny Mobile Money mandeha ho azy; ilaina ny mpanome tolotra sy ny kaonty ofisialy.
+
+## Ilaina amin’ny famoahana tena izy
+
+1. **Hosting sy fiarovana:** mametraha amin’ny server HTTPS, arovy ny secrets, backup, log/monitoring ary famerana ny fangatahana login. Aza mampiasa HTTP amin’ny tambajotra ho an’ny mpanjifa.
+2. **Tahiry angona:** soloy PostgreSQL na tahiry tantanana ny JSON, miaraka amin’ny backup sy transaction ho an’ny famandrihana seza.
+3. **OTP SMS:** misafidiana mpanome tolotra SMS eto Madagasikara; ampifandraiso ny kaody fanamarinana amin’ny famoronana kaonty, fanovana laharana ary famerenana mot de passe.
+4. **Mobile Money:** fidio ny opérateur sy kaonty ofisialy; rehefa misy API dia ampiasao webhook/signature. Raha fanamarinana tanana, ferana ny admin access ary tehirizo ny audit trail.
+5. **Famoahana licence:** ny admin endpoint dia mila DIAMORA_ADMIN_TOKEN matanjaka sy miafina. Manamafy fandoavana mandritra ny 30 andro amin’ny alalan’ny fangatahana iray izy.
+6. **Fiarovana sary/PII:** mametraha fitahirizana sary voaaro, politika famafana, fanekena mazava ary fe-potoana fitazonana selfie/CIN/adiresy.
+7. **Fitsapana eny ifotony:** andramo amin’ny guichet sy chauffeur tena izy, finday samihafa, tambajotra malemy ary famandrihana seza miaraka.
+8. **PWA na app teratany:** apetraho amin’ny HTTPS mba hahafahan’ny finday hafa mametraka PWA. Raha APK Play Store no ilaina dia mila build Android sy famoahana misaraka.
+
+## Admin licence
+
+Ny POST /api/admin/activate-license dia manaiky x-admin-token avy amin’ny environment variable DIAMORA_ADMIN_TOKEN, laharana finday, isan’andro (30 raha tsy voalaza), ary optional request ID. Ny app browser dia tsy mahazo mahita ilay token. Fampandehanana amin’ny tanana izany; tsy manamarina Mobile Money ho azy.
+
+Amin’ny rohy Quick Tunnel dia ampiasao `Manomboka-HTTPS.bat` mba hampiasa cookie Secure. Ho an’ny andrana eo an-toerana dia `Manomboka.bat` no ampiasaina.
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\Drafitra-rindrambaiko.md
+==========================================
+# Drafitra momba ny rindrambaiko fitaterana
+
+**Dika:** 1.0 — 27 Novambra 2026  
+**Sehatra:** Fandaminana taxi-brousse, fitaterana colis, guichet ary kaontin'ny mpampiasa.
+
+## 1. Tanjona
+
+Hamorona rindrambaiko finday hanampy ny koperativa sy ny guichetier handamina ny dia, hamandrika seza rehefa avy nifandray tamin'ny mpandeha, hanara-maso ny vola sy ny lisitra entin'ny chauffeur, ary hanomezana vaovao momba ny colis eny an-dalana.
+
+Ny **guichetier no mampiditra sy manamarina** ny réservation. Ny mpandeha dia afaka mijery ny dia sy ny seza mbola malalaka, fa tsy afaka mamandrika seza mivantana ao amin'ny app.
+
+## 2. Karazana kaonty sy fidirana
+
+Ny anjara asa amin'ny fisoratana anarana:
+
+- Guichetier
+- Chauffeur taxi-brousse
+- Chauffeur colis
+- Mpandeha
+
+Fampahalalana fototra: anarana, fanampin'anarana, laharana finday, koperativa, anjara asa, ary selfie nalaina tamin'ny fakantsary. Ny kaontin'ny chauffeur dia ampifandraisina amin'ny laharan'ny fiara sy koperativa.
+
+Ny laharana finday iray dia tsy afaka mamorona kaonty roa samihafa. Ny fidirana dia amin'ny laharana finday sy mot de passe. Hamarinin'ny kaody SMS ny laharana rehefa misoratra anarana sy rehefa averina ny mot de passe. Ny fanovana anarana dia fanovana ao amin'ilay kaonty ihany; ny fanovana laharana na selfie dia mitaky fanamarinana fanampiny.
+
+Ny interface miseho aorian'ny login dia miankina amin'ny anjara asa. Aseho amin'ny mpampiasa ny asa mifanaraka amin'ny andraikiny.
+
+## 3. Andraikitra
+
+### Guichetier
+
+- Mamorona dia sy misafidy taxi-brousse na colis.
+- Mampiditra réservation rehefa avy niantso sy nifanaraka tamin'ny mpandeha.
+- Manamafy na manafoana réservation; ny fanamafisany ihany no mahatonga ny seza ho voatokana.
+- Mitantana ny lisitra sy ny vola ao anatin'ny fahefana nomen'ny koperativa.
+- Miantso na mandefa SMS mivantana amin'ny bokotra mifandray amin'ny laharana voatahiry.
+
+### Chauffeur
+
+- Mahita ny dia sy ny lisitry ny mpandeha na colis mifandray amin'ny fiarany.
+- Mahita ny fanamarihana ilaina amin'ny fitaterana.
+- Tsy afaka manova famandrihana, vola na mombamomba ny mpanjifa.
+- Afaka manavao ny sata fitaterana colis araka ny fahazoan-dalana nomena azy.
+
+### Mpandeha / mpandefa colis
+
+- Mahita ny dia, toerana mbola malalaka ary ny mombamomba ny colis nalefany.
+- Tsy mamandrika seza amin'ny app: miantso ny guichetier izy, ary guichetier no mampiditra ny famandrihana.
+- Mahita ny satan'ny colis nefa tsy mila miantso hanontany.
+
+## 4. Taxi-brousse: famoronana dia sy seza
+
+Ny guichetier dia mametraka:
+
+- Laharana fiara sy chauffeur
+- Toerana niaingana sy toerana haleha
+- Daty sy ora iaingana
+- Ora hanombohana antso/fandraisana mpandeha
+- Isan'ny seza, isan'ny banquette ary isan'ny toerana isaky ny banquette
+- Sarandalana isaky ny olona
+- Anjaran'ny guichetier na sarany fanampiny, raha misy, araka ny fitsipiky ny koperativa
+
+Aseho amin'ny kisary banquette sy case tsirairay ny seza. Ny sata hita maso: **Malalaka**, **Miandry fanamafisana**, **Voamarina**, **Nafahana**. Rehefa guichetier no manoratra réservation dia mifidy seza iray na maromaro mifanaraka amin'ny isan'ny olona. Tsy tokony hisy seza iray ho voatokana amin'ny olona roa.
+
+Ny fiche mpandeha dia ahitana: anarana (azo atao tsy feno raha ilaina), fanampin'anarana, laharana finday, isan'ny olona, seza, sarandalana, vola efa voaloa ary vola sisa. CIN sy adiresy dia tsy maintsy safidy ary angonina ihany raha misy antony mazava.
+
+**Kajy:** vola sisa aloa = sarandalana − vola efa voaloa. Raha mihoatra ny sarandalana ny vola voaray, aseho misaraka ny vola averina.
+
+Rehefa misafidy seza efa misy réservation ny guichetier dia misy: **Hanova**, **Hiantso**, **Handefa hafatra**. Ny antso sy SMS dia manokatra avy hatrany ny app an-telefaona mifanaraka amin'ny laharan'ny mpanjifa.
+
+## 5. Colis
+
+Ny colis dia mifandray amin'ny dia sy fiara iray, tsy misy kisary seza. Fiche colis:
+
+- Anaran'ny mpandefa sy laharana finday
+- Anaran'ny entana, lanja, ary sarin'ny entana
+- Toerana hakana sy toerana hametrahana azy
+- Anaran'ny mpandray sy laharana finday, raha ilaina
+- Sarany, vola efa voaloa ary vola mbola aloa
+- Fiara sy dia hitondra azy
+
+Ny **mpandefa colis no tompon'andraikitra amin'ny fandoavana**. Sata soso-kevitra: **Voaray tao amin'ny guichet**, **Voaloa**, **Mbola tsy voaloa**, **Napetraka tao anaty fiara**, **Eny an-dalana**, **Tonga**, **Nalain'ny mpandray**. Ny mpandefa dia afaka mahita ny satan'ny colis amin'ny findainy.
+
+Raha tsy mbola nandoa ny mpandefa dia aseho mazava hoe **Mbola tsy voaloa** fa tsy marika manjavozavo. Tehirizina ny daty sy ny mpampiasa nanova sata.
+
+## 6. Fiaraha-miasa sy anjara amin'ny sarandalana
+
+Miova arakaraka ny koperativa sy ny fifanarahana amin'ny chauffeur ny anjaran'ny guichetier. Atao sehatra azo amboarina ny tahan-jato na vola raikitra. Ny tompon'andraikitry ny koperativa no tsara omena fahefana hametraka ny fitsipika; ny guichetier dia mampihatra izany amin'ny dia raha nahazo alalana. Asehoy mazava amin'ny tatitra ny sarandalana, ny vola voaray, ny anjara ary ny vola sisa.
+
+## 7. Licence sy abonnement
+
+- Guichetier sy chauffeur: maimaim-poana mandritra ny 90 andro voalohany; avy eo mila abonnement/licence manankery.
+- Mpandeha: maimaim-poana amin'ny fijerena dia sy fanarahana colis.
+- Mpandeha manao réservation mihoatra ny 6 ao anatin'ny 45 andro: araka ny fepetra kasaina dia mila abonnement isam-bolana.
+
+Fandoavana licence: Mobile Money mankany amin'ny kaonty voatendry, avy eo mandefa porofo sy mombamomba ny kaonty amin'ny SMS na WhatsApp. Manamarina ny fandoavana ny mpitantana ary mandefa/mampihetsika licence. Asehoy ny sata **Miandry fanamarinana**, **Ekena**, na **Lavina**, ary laharana fanarahana raha azo atao.
+
+**Fanapahan-kevitra ilaina alohan'ny famolavolana ara-teknika:** faritana raha famandrihana voamarina ihany no isaina amin'ilay fetra 6/45 andro. Soso-kevitra: ny réservation nohamafisin'ny guichetier ihany no isaina, ary ampahafantarina mialoha ny mpandeha.
+
+## 8. Fiarovana sy fiainana manokana
+
+- Tsy aseho amin'ny mpandeha hafa ny lisitry ny mpandeha, laharan-telefaona, CIN na adiresy.
+- Ny guichetier sy ny chauffeur dia mahazo izay vaovao ilainy amin'ny asa ihany.
+- Ferana amin'ny mpandefa sy ny mpandray voakasika ary ny mpiasan'ny koperativa ny antsipirian'ny colis.
+- Tehirizina ny tantaran'ny fanovana réservation, vola, seza ary sata colis.
+- Ampiasaina ny mot de passe voaaro, fanamarinana SMS amin'ny famerenana kaonty, ary fanaraha-maso ny fidirana.
+- Ny selfie dia ampiasaina amin'ny fanamarinana kaonty ary tsy tokony haseho ampahibemaso.
+
+## 9. Fandehan'ny asa fototra
+
+### Dia taxi-brousse
+
+1. Mamorona dia ny guichetier ary mametraka fiara, chauffeur, ora, sarany ary sarin'ny seza.
+2. Mijery ny seza malalaka ny mpandeha ary miantso ny guichetier.
+3. Miresaka sy manamarina ny isan'ny olona sy ny antsipiriany ny guichetier.
+4. Mampiditra ny mombamomba sy misafidy seza ny guichetier.
+5. Manamarina ny réservation ny guichetier; miseho ho voamarina amin'ny chauffeur sy ny mpandeha.
+6. Voarakitra ny vola sy ny lisitry ny dia.
+
+### Colis
+
+1. Manoratra colis sy ny mpandefa/mpandray ny guichetier.
+2. Mamaritra ny sarany sy manoratra ny vola naloan'ny mpandefa.
+3. Ampifandraisina amin'ny fiara sy dia ilay colis.
+4. Manavao ny satan'ny fitaterana ny mpiasa nahazo alalana.
+5. Hitan'ny mpandefa amin'ny findainy ny sata mandra-pandraisan'ny mpandray azy.
+
+## 10. Dika voalohany (MVP)
+
+Laharampahamehana amin'ny kinova voalohany:
+
+1. Kaonty, login, mot de passe ary interface araka ny andraikitra.
+2. Famoronana dia taxi-brousse sy kisary seza.
+3. Fampidirana sy fanamafisana réservation ataon'ny guichetier.
+4. Lisitra read-only ho an'ny chauffeur.
+5. Fiche colis, sata fitaterana ary fijerin'ny mpandefa.
+6. Kajy sarany, vola voaray ary vola sisa.
+7. Fanombohana licence 90 andro sy fanamarinana tanana ny Mobile Money.
+
+## 11. Fanapahan-kevitra mbola misokatra
+
+Ireto no hofaritana rehefa manomana ny endrika sy ny teti-bola:
+
+- Fomba fandoavana sy laharana Mobile Money ofisialy.
+- Vidin'ny abonnement sy faharetan'ny licence isaky ny karazana kaonty.
+- Na réservation voamarina ihany no isaina amin'ny fetran'ny mpandeha 6 ao anatin'ny 45 andro.
+- Iza no afaka manova ny tahan'ny anjara: tompon'andraikitry ny koperativa, guichetier, sa samy hafa araka ny fahefana.
+- Fomba fikajiana sarandalana amin'ny olona maromaro sy vola averina.
+- Faharetan'ny fitahirizana selfie, CIN, sary colis ary tantaran'ny dia.
+- Raha mila miasa rehefa tsy misy internet ny guichet, ary ahoana no fampifanarahana rehefa miverina ny tambajotra.
+
+## 12. Voambolana
+
+- **Guichetier:** mpiasa ao amin'ny guichet/koperativa.
+- **Mpandeha:** mpanjifa mandeha amin'ny taxi-brousse.
+- **Mpandefa colis:** olona mandoa sy mandefa entana.
+- **Chauffeur:** mpamily mifandray amin'ny fiara sy ny dia.
+- **Réservation voamarina:** famandrihana nampidirin'ny guichetier sy nohamafisiny.
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\FAMETRAHANA-ADMIN.md
+==========================================
+# Fametrahana sy fitantanana DiaMora
+
+## Fanokafana eo an-toerana
+
+Manomboka.bat dia manokatra ny server amin’ny solosaina misy azy. Ny kaonty amin’ny navigateur iray ihany no mahita ilay server eo an-toerana. Raha hampiasa amin’ny finday maro dia mila apetraka amin’ny hosting HTTPS; aza alefa amin’ny Wi‑Fi amin’ny HTTP satria misy selfie sy mombamomba manokana.
+
+Ny tahiry dia ao amin’ny data/store.json. Ataovy kopia tsy tapaka izy io. Aza alefa amin’ny email na apetraka amin’ny toerana ampahibemaso.
+
+## Fikirana Mobile Money
+
+Apetraho ao amin’ny PowerShell alohan’ny hanombohana ny server ny sanda ofisialy nomen’ny koperativa:
+
+    $env:MOBILE_MONEY_OPERATOR = 'Anaran’ny opérateur'
+    $env:MOBILE_MONEY_ACCOUNT = 'Kaonty ofisialy'
+    $env:DIAMORA_SUBSCRIPTION_PRICE = 'Vidiny amin’ny Ariary'
+    $env:DIAMORA_SUPPORT_PHONE = '261xxxxxxxxx'
+    $env:DIAMORA_ADMIN_TOKEN = 'Tsiambaratelo lava noforonin’ny tompon’andraikitra'
+    $env:COOKIE_SECURE = '1'
+
+Avy eo alefaso amin’io PowerShell io ny Manomboka.bat. COOKIE_SECURE=1 dia ampiasaina rehefa HTTPS ihany; amin’ny localhost HTTP dia avelao tsy hapetraka.
+
+## Fankatoavana kaonty mpiasa
+
+Ny mpandeha dia afaka mamorona kaonty avy hatrany. Ny guichetier sy chauffeur kosa miandry fanamarinana ataon’ny koperativa. Tsy maintsy manamarina ny maha-mpikambana, selfie ary laharan’ny fiara ny tompon’andraikitra.
+
+Sokafy ny http://localhost:8080/admin.html ary ampidiro ny DIAMORA_ADMIN_TOKEN. Asehon’ilay pejy ireo kaonty mpiasa sy fandoavana miandry. Ny admin no mijery ny selfie, koperativa ary fiara, dia mankato amin’ny bokotra. Ny fankatoavana no manomboka ny andrana maimaim-poana 90 andro. Ny API GET /api/admin/pending sy POST /api/admin/approve-account dia azo ampiasaina koa amin’ny fitaovana admin. Samy mitaky x-admin-token izy ireo.
+
+### Ho an’ny fampiasana andrana eo an-toerana
+
+Raha tsy nomena `DIAMORA_ADMIN_TOKEN` ny server ary tsy `NODE_ENV=production`, dia mamorona fanalahidy kisendrasendra izy rehefa manomboka, ary asehony ao amin’ny varavarankelin’ny server. Adikao avy eo ilay fanalahidy ary ampidiro ao amin’ny pejy admin. Miova ilay fanalahidy rehefa averina alefa ny server. Aza zaraina amin’ny mpampiasa hafa.
+
+### Ho an’ny famoahana tena izy
+
+Farito mialoha ny `DIAMORA_ADMIN_TOKEN` ho tsiambaratelo amin’ny tontolon’ny hosting. Aza avela hamorona na hampiseho fanalahidy andrana ny server production.
+
+## Fanamarinana fandoavana licence
+
+Ny app dia mandray reference sy vola ka mamorona fangatahana miandry. Hita ao amin’ny pejy admin izany. Rehefa voamarina amin’ny Mobile Money ilay vola, tsindrio ny bokotra fanamarinana ary ampidiro ny faharetan’ny licence. Ny admin endpoint dia tsy azo antsoina avy amin’ny interface mpampiasa; tazomy miafina ny token.
+
+Ny SMS/WhatsApp fanamarinana kaonty sy ny Mobile Money webhook dia mbola tsy tafiditra. Mampiasà SMS provider ofisialy sy API ara-dalàna alohan’ny hamoahana amin’ny tena mpampiasa.
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\icon.svg
+==========================================
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="34" fill="#d9f36a"/><path d="M28 88V38h26q25 0 25 20T54 78H43v10zm15-24h10q10 0 10-7t-10-7H43z" fill="#123e35"/><circle cx="91" cy="86" r="10" fill="#176b52"/></svg>
+
+
+==========================================
+FICHIER: D:\DIAMORA\index.html
+==========================================
+<!doctype html><html lang="mg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#123e35"><meta name="description" content="Fitaterana, seza ary fanaraha-maso colis"><link rel="manifest" href="manifest.json"><link rel="stylesheet" href="styles.css"><title>DiaMora</title></head><body><div id="app"></div><dialog id="modal"></dialog><script src="app.js"></script><script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{});</script></body></html>
+
+
+==========================================
+FICHIER: D:\DIAMORA\manifest.json
+==========================================
+{
+  "name": "DiaMora — Fitaterana",
+  "short_name": "DiaMora",
+  "lang": "mg",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f5",
+  "theme_color": "#123e35",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
+
+
+==========================================
+FICHIER: D:\DIAMORA\Manomboka.bat
+==========================================
+@echo off
+cd /d "%~dp0"
+set "NODE_ENV=development"
+set "COOKIE_SECURE="
+node server.js
+pause
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\Manomboka-HTTPS.bat
+==========================================
+@echo off
+cd /d "%~dp0"
+set "NODE_ENV=development"
+set "COOKIE_SECURE=1"
+node server.js
+pause
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\README.md
+==========================================
+# DiaMora — prototype PWA sy API
+
+Ity fonosana ity dia misy app finday (PWA), server/API Node.js, tahiry JSON maharitra, ary drafitra momba ny fizotry ny asa.
+
+## Manomboka amin’ny Windows
+
+1. Esory ao anaty ZIP ho lahatahiry iray ny rakitra.
+2. Tsindrio indroa ny **Manomboka.bat**.
+3. Sokafy amin’ilay solosaina ny http://localhost:8080.
+4. Midira amin’ny bokotra demo na mamoròna kaonty andrana.
+
+Mila Node.js ilay solosaina. Ny kaonty demo dia tahiry eo an-toerana fotsiny. Ny kaonty vaovao dia voatahiry ao amin’ny server sy ao amin’ny lahatahiry data/store.json. Ny mpandeha dia afaka miditra rehefa misoratra; ny kaontin’ny chauffeur dia misokatra avy hatrany, fa ny guichetier ihany no miandry fankatoavan’ny Admin.
+
+## Fampiasana sy fifampizarana
+
+- Ny kaonty sy ny mot de passe dia voatahiry amin’ny server; ny mot de passe dia hash-na amin’ny scrypt.
+- Ny laharana finday dia tokana, ary voamarina amin’ny endrika isa ihany ka tsy miankina amin’ny elanelana na marika plus.
+- Ny guichetier no mamorona dia, mampiditra sy manamarina réservation, manova/fanafoana seza ary manoratra colis. Ny kaontiny dia mila fankatoavan’ny Admin rehefa avy nijery ny antontan-taratasy.
+- Ny chauffeur dia misoratra amin’ny CIN recto/verso, permis, koperativa, laharan’ny fiara, sarin’ny fiara ary selfie; afaka miditra avy hatrany izy. Mahita dia sy lisitra mifandray amin’ny fiarany izy, vakiana ihany ny réservation.
+- Ny mpandeha dia mahita seza malalaka sy ny colis nalefany, fa tsy mahita ny anaran’ny mpandeha hafa.
+- Maka vaovao vaovao avy amin’ny server isaky ny 30 segondra ny app rehefa misokatra amin’ny kaonty server.
+- Seza iray tsy azo omena olona roa amin’ny alalan’ny API. Aseho ny sarandalana, vola voaray, vola sisa/averina ary anjara guichetier.
+- Ny mpandefa colis no tompon’andraikitra amin’ny sarany. Hita ny satan’ny fitaterana; ny chauffeur colis nahazo alalana no afaka manavao izany.
+- Ny fitsipika 6 réservation voamarina ao anatin’ny 45 andro dia ampiharina amin’ny server.
+
+## Fampidirana Mobile Money
+
+Tsy nomena tao amin’ny resaka ny kaonty sy ny sarany ofisialy, ka tsy namorona laharana fandoavana aho. Azon’ny mpitantana apetraka ho environment variables alohan’ny hanombohana ny server:
+
+- MOBILE_MONEY_OPERATOR
+- MOBILE_MONEY_ACCOUNT
+- DIAMORA_SUBSCRIPTION_PRICE
+- DIAMORA_SUPPORT_PHONE — laharana iraisam-pirenena isa ihany, ohatra manomboka amin’ny 261
+- DIAMORA_ADMIN_TOKEN — tsiambaratelo lava ho an’ny tompon’andraikitra
+
+Rehefa voapetraka ireo, dia hiseho ao amin’ny pejin’ny licence ny kaonty sy ny sarany. Mandefa fangatahana miaraka amin’ny vola sy référence ny mpampiasa; tsy manokatra licence ho azy ilay fangatahana. Rehefa voamarina ny fandoavana, ny admin token no ampiasaina amin’ny API /api/admin/activate-license hamelomana licence. Aza ampidirina ao amin’ny navigateur na zaraina amin’ny mpampiasa ny admin token.
+
+Ny rohy WhatsApp dia miseho raha voapetraka ny laharana fanohanana. Tsy mandefa SMS na WhatsApp mandeha ho azy ilay prototype.
+
+## Zava-dehibe alohan’ny fampiasana tena izy
+
+Ity dia kinova MVP andrana. Tsy mbola misy OTP/SMS provider, fandefasana WhatsApp mandeha ho azy, Mobile Money API, hosting HTTPS, na app teratany Android/iOS. Ny tahiry JSON dia mety amin’ny demo kely; tokony hafindra amin’ny tahiry angona tantanana sy backup mandeha ho azy alohan’ny fampiasana amin’ny koperativa.
+
+Aza mampiditra CIN na angona tena saropady amin’ny demo. Ataovy backup ny data/store.json; io no mitahiry kaonty, selfie, dia, réservation ary colis. Pejy admin: http://localhost:8080/admin.html. Mila DIAMORA_ADMIN_TOKEN izy io. Vakio koa ny DINGANA-ALOHA-NY-FAMOAHANA.md sy FAMETRAHANA-ADMIN.md.
+
+## HTTPS amin’ny finday (rohy vonjimaika)
+
+1. Sintomy ny `cloudflared` ho an’ny Windows 64-bit amin’ny [rohy ofisialy Cloudflare](https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe).
+2. Tehirizo ao amin’ny `work/cloudflared.exe` eo amin’ny lahatahiry fototry ny tetikasa ilay rakitra.
+3. Alefaso ny `Manomboka.bat` raha mbola tsy mandeha ny app.
+4. Alefaso ny `Sokafy-HTTPS.bat`, ary ampidiro ny email nomena alalana. Adikao ny rohy HTTPS aseho ary sokafy amin’ny finday. Mila PIN alefan’i Cloudflare amin’io email io ny fidirana.
+
+Rohy andrana vonjimaika ity: miova isaky ny fanombohana, ary tsy maintsy mandeha sy mifandray amin’ny Internet foana ny solosaina. Atsaharo amin’ny `Ctrl+C`.
+
+Amin’ny rohy HTTPS vonjimaika dia ampiasao `Manomboka-HTTPS.bat` fa tsy `Manomboka.bat`. Mamoaka fanalahidy admin kisendrasendra ho an’ny andrana ao amin’ny varavarankelin’ny server izy; tazomy manokana izany.
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\Sarintanin-efijery.md
+==========================================
+# Sarintanin'ny efijery sy fizotry ny fampiasana
+
+Ity rakitra ity dia manampy ny drafitra ankapobeny amin'ny famaritana ny efijery ilaina amin'ny kinova voalohany. Natao ho an'ny finday sy ny fampiasana mora eny amin'ny guichet, anisan'izany ny fotoana tsy dia tsara ny tambajotra.
+
+## Fitsipika amin'ny endrika
+
+- Asiana teny Malagasy tsotra sy bokotra lehibe mora kitihina.
+- Asehoy mazava ny sata sy ny vola; aza mampiasa loko irery fa ampio soratra na marika.
+- Atao fohy ny dingana famoronana dia, réservation ary colis.
+- Asehoy fanamafisana alohan'ny hanafoanana réservation na hanovana vola.
+- Tehirizo vetivety ho drafitra ny fampidirana mbola tsy vita raha tapaka ny internet.
+
+## Efijery iombonana
+
+### 1. Fandraisana / Login
+
+- Logo sy anaran'ny app.
+- Laharana finday.
+- Mot de passe.
+- Bokotra **Hiditra**.
+- Rohy **Adino ny mot de passe?** sy **Mamorona kaonty**.
+- Hafatra diso mazava, ohatra: laharana na mot de passe tsy marina.
+
+### 2. Famoronana kaonty
+
+Dingana iray na roa: anarana, fanampin'anarana, finday, koperativa, asa, mot de passe; avy eo selfie. Raha chauffeur dia takiana koa ny laharan'ny fiara ary ampifandraisina amin'ny koperativa. Hamarino amin'ny kaody SMS ny laharana. Raha efa voasoratra ilay laharana dia tariho hiditra na hamerina mot de passe fa aza mamorona kaonty faharoa.
+
+### 3. Mombamomba / Fiarovana
+
+- Mombamomba sy andraikitra.
+- Fanovana anarana miaraka amin'ny fanamarinana mot de passe.
+- Fanovana finday amin'ny alalan'ny kaody amin'ny laharana vaovao sy fanamarinana fanampiny.
+- Fanovana mot de passe.
+- Sata abonnement/licence sy daty lany.
+
+## Guichetier
+
+### Pejy fandraisana
+
+Karatra na bokotra lehibe telo: **Taxi-brousse**, **Colis**, **Dia anio**. Asehoy koa ny dia manaraka sy ny isan'ny seza mbola malalaka.
+
+### Mamorona dia
+
+1. Safidio ny karazana: taxi-brousse na dia hitondra colis.
+2. Ampidiro ny fiara; rehefa voafidy dia miseho ny chauffeur mifandray aminy.
+3. Ampidiro fiaingana, toerana haleha, daty, ora fiaingana ary ora antso.
+4. Taxi-brousse: farito ny firafitry ny seza/banquette. Colis: tsy ilaina kisary seza.
+5. Ampidiro sarandalana/saran'ny colis, ary anjara na taha raha koperativa no mampiasa izany.
+6. Jereo ny famintinana ary tsindrio **Avoaka ny dia**.
+
+### Kisary seza sy lisitra
+
+- Isan'ny seza malalaka, miandry, voamarina ary nofoanana no miseho eo ambony.
+- Kisary banquette: seza malalaka misy marika; seza voamarina miloko hafa ary aseho ny fanampin'anarana na anarana fohy.
+- Rehefa misafidy seza malalaka, sokafy ny fiche réservation.
+- Rehefa mikitika seza efa misy réservation, asehoy ny antsipiriany sy **Hanova**, **Hiantso**, **Handefa SMS**, **Hanafoana**.
+- Alohan'ny fanamafisana, asehoy ny isan'ny olona sy ny seza voafidy ary ny vola.
+
+### Fiche réservation
+
+Sahan-kevitra: anarana (tsy voatery), fanampin'anarana, finday, isan'ny olona, seza, sarandalana, vola voaloa, CIN/adiresy (tsy voatery), fanamarihana. Raha olona maromaro dia mifidy seza mitovy amin'ny isan'izy ireo ny guichetier. Raha tsy ampy seza dia ajanony ny fanamafisana ary asehoy ny antony.
+
+Bokotra: **Tehirizo ho miandry**, **Hamafiso**, **Hiverina**. Ny guichetier no afaka manamafy. Rehefa voamarina vao miova ho voabahana ny seza.
+
+### Lisitry ny vola
+
+Ho an'ny dia iray: mpandeha, seza, sarandalana, voaloa, sisa, ary sata. Asehoy mazava ny kajy **sisa = sarandalana - voaloa**; aza ovaina ho tombony na komisiona ilay izy. Raha misy anjara koperativa dia asehoy misaraka.
+
+## Chauffeur
+
+### Pejy fandraisana
+
+Asehoy ny dia mifandray amin'ny fiarany: androany, manaraka ary vita. Tsy aseho ny fitaovana fanovana réservation.
+
+### Antsipirian'ny dia
+
+- Fiara, fiaingana, toerana haleha, ora fiaingana.
+- Lisitry ny olona voamarina sy seza.
+- Ho an'ny colis: lisitra sy antsipirian'ny fitaterana ilaina.
+- Ny sata na ny lisitra dia novain'ny guichetier ihany, afa-tsy ny sata fanaterana colis raha nomena alalana mazava.
+
+## Mpandeha
+
+### Pejy fandraisana
+
+- Safidy **Hijery dia** sy **Hanara-maso colis**.
+- Fikarohana amin'ny fiaingana, toerana haleha ary daty.
+- Tsy asiana bokotra famandrihana seza ao amin'ny app.
+
+### Vokatry ny fikarohana
+
+Isaky ny dia: toerana iaingana/haleha, daty sy ora, koperativa, isan'ny seza malalaka. Bokotra **Antsoy ny guichetier** raha misy laharana ofisialy. Ampahafantaro fa ny antso sy fanamafisana ataon'ny guichetier no mamandrika seza.
+
+### Colis-ko
+
+Asehoy amin'ny laharana fanarahana na kaonty ny colis an'ny mpandefa: anaran'entana, dia, sata farany, fotoana nanavaozana, ary tantaran'ny sata. Aza aseho ny colis an'ny olona hafa.
+
+## Licence sy fandoavana
+
+### Pejy licence
+
+- Andro sisa amin'ny andrana 90 andro na sata abonnement.
+- Tolotra sy vidiny rehefa efa voafaritra.
+- Toromarika Mobile Money: mpandray ofisialy, vola, ary kaody fanamarihana/fanondroana.
+- Bokotra **Efa nandoa aho**: mampiseho ny fomba handefasana porofo amin'ny SMS na WhatsApp.
+- Sata: **Miandry fanamarinana**, **Ekena**, **Mila fanazavana**, **Lany daty**.
+
+Raha mbola tsy voamarina ny licence dia asehoy ny antony sy ny fomba hifandraisana amin'ny mpitantana. Aza mampiseho kaonty Mobile Money na vidiny noforonina; ampidirin'ny tompon'ny app rehefa voafaritra.
+
+## Toe-javatra manokana tokony ho hita
+
+- Tsy misy internet: asehoy fa tsy mifandray ny app; tehirizo ho drafitra ny zavatra mbola tsy nalefa, ary asehoy izay mbola tsy voatahiry amin'ny server.
+- Efa voafandrika ny seza: ampandreneso fa efa nisy fanamafisana ary avereno aseho ny seza malalaka.
+- Finday/kaonty tsy hita: manoro ny famerenana amin'ny SMS fa tsy manokatra kaonty vaovao.
+- Colis mbola tsy voaloa: sata hita mazava amin'ny guichetier, ary mbola mpandefa no tompon'andraikitra amin'ny sarany.
+- Licence miandry: azo jerena ny sata fangatahana sy ny laharana fanarahana.
+
+## Fepetra fanekena ho an'ny kinova voalohany
+
+1. Laharana finday iray dia tsy afaka misoratra amin'ny kaonty roa.
+2. Ny fidirana dia mitaky laharana finday sy mot de passe.
+3. Mifanaraka amin'ny andraikitra ny pejy fandraisana sy ny zo.
+4. Ny mpandeha dia afaka mijery seza, fa ny guichetier irery no mampiditra sy manamafy réservation.
+5. Tsy afaka manamarina seza iray indroa ny app.
+6. Hitan'ny chauffeur ny lisitra voamarina, saingy tsy afaka manova famandrihana na vola.
+7. Hitan'ny mpandefa ny satan'ny colis-ny ary voarakitra hoe iza no nanova sata.
+8. Marina ny kajy vola sisa ary miseho misaraka ny anjara koperativa.
+9. Ny antso/SMS dia mampiasa ny laharana voatahiry mivantana.
+10. Hita ny satan'ny licence sy ny dingana fanamarinana Mobile Money.
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\server.js
+==========================================
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
+const root=__dirname,dataDir=path.join(root,'data'),dbFile=path.join(dataDir,'store.json'),sessions=new Map(),types={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml'};
+fs.mkdirSync(dataDir,{recursive:true});if(!fs.existsSync(dbFile))fs.writeFileSync(dbFile,JSON.stringify({accounts:[],trips:[],parcels:[],audit:[],licenseRequests:[]},null,2));
+if(!process.env.DIAMORA_ADMIN_TOKEN&&process.env.NODE_ENV!=='production'){process.env.DIAMORA_ADMIN_TOKEN=crypto.randomBytes(32).toString('hex');console.log('Fanalahidy admin vonjimaika (tehirizo manokana): '+process.env.DIAMORA_ADMIN_TOKEN)}
+function load(){return JSON.parse(fs.readFileSync(dbFile,'utf8'))}
+function save(d){let tmp=dbFile+'.tmp';fs.writeFileSync(tmp,JSON.stringify(d,null,2),{mode:0o600});fs.renameSync(tmp,dbFile)}
+function phone(s){let p=String(s||'').split('').filter(c=>c>='0'&&c<='9').join('');return p.startsWith('261')?'0'+p.slice(3):p}
+function vehicle(s){return String(s||'').trim().toUpperCase().replace(/\s+/g,' ')}
+function id(prefix){return prefix+'-'+crypto.randomBytes(5).toString('hex').toUpperCase()}
+function send(res,status,data,headers={}){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...headers});res.end(JSON.stringify(data))}
+function body(req){return new Promise((resolve,reject)=>{let buf='',size=0;req.on('data',c=>{size+=c.length;if(size>6*1024*1024){reject(Object.assign(new Error('Payload lehibe loatra'),{status:413}));req.destroy()}else buf+=c});req.on('end',()=>{try{resolve(buf?JSON.parse(buf):{})}catch{reject(Object.assign(new Error('JSON tsy mety'),{status:400}))}});req.on('error',reject)})}
+function publicUser(a){return {id:a.id,name:a.name,phone:a.phone,role:a.role,coop:a.coop,vehicle:a.vehicle||'',selfie:!!a.selfie,trialUntil:a.trialUntil||null,subUntil:a.subUntil||null}}
+function auth(req){let c=(req.headers.cookie||'').split(';').map(x=>x.trim()).find(x=>x.startsWith('diamora_session='));let token=c&&decodeURIComponent(c.slice(c.indexOf('=')+1));return token&&sessions.get(token)}
+function licensed(db,u){if(u.role==='passenger')return true;let a=db.accounts.find(x=>x.id===u.id);if(!a)return false;let trialUntil=a.trialUntil?Date.parse(a.trialUntil):NaN;return !!((a.subUntil&&Date.parse(a.subUntil)>Date.now())||trialUntil>Date.now())}
+function count45(db,ph){return db.trips.flatMap(t=>t.bookings).filter(b=>b.status==='confirmed'&&b.phone===ph&&Date.now()-Date.parse(b.createdAt)<=45*86400000).length}
+function sessionCookie(token,age){return 'diamora_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age='+age+(process.env.COOKIE_SECURE==='1'?'; Secure':'')}
+function audit(db,u,action,target){db.audit.push({id:id('A'),actor:u.id,role:u.role,action,target,at:new Date().toISOString()});if(db.audit.length>10000)db.audit.splice(0,1000)}
+function ownTrip(db,u,t){return t&&t.coop===u.coop&&(['guichet'].includes(u.role)||(u.vehicle&&t.vehicle===u.vehicle))}
+function safeTrip(t,u){let x={...t,bookings:t.bookings||[]};if(u.role==='passenger')x.bookings=x.bookings.filter(b=>b.status==='confirmed').map(b=>({seat:b.seat,count:b.count,status:b.status}));else if(u.role==='driver'||u.role==='parcelDriver')x.bookings=x.bookings.filter(b=>b.status==='confirmed').map(b=>({name:b.name,seat:b.seat,count:b.count,paid:b.paid,status:b.status}));return x}
+function run(req,res){let url=new URL(req.url,'http://localhost'),p=url.pathname;
+if(p.startsWith('/api/'))return api(req,res,p);
+let pathname=decodeURIComponent(url.pathname);if(pathname==='/')pathname='/index.html';if(pathname.startsWith('/data/')||pathname==='/server.js'){res.writeHead(404);return res.end('Tsy hita')}let file=path.resolve(root,'.'+pathname);if(!file.startsWith(root+path.sep)){res.writeHead(403);return res.end('Tsy mahazo miditra')}fs.readFile(file,(e,b)=>{if(e){res.writeHead(404);return res.end('Tsy hita')}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream','X-Content-Type-Options':'nosniff','Cache-Control':path.basename(file)==='index.html'?'no-cache':'public, max-age=3600'});res.end(b)})}
+async function api(req,res,p){try{
+if(req.method==='GET'&&p==='/api/public-config')return send(res,200,{operator:process.env.MOBILE_MONEY_OPERATOR||'',account:process.env.MOBILE_MONEY_ACCOUNT||'',price:+process.env.DIAMORA_SUBSCRIPTION_PRICE||0,supportPhone:String(process.env.DIAMORA_SUPPORT_PHONE||'').replace(/[^0-9]/g,'')});
+if(req.method==='GET'&&p==='/api/admin/pending'){let secret=process.env.DIAMORA_ADMIN_TOKEN||'',given=req.headers['x-admin-token']||'';if(!secret)return send(res,503,{error:'Tsy mbola napetraka ny fanalahidin’ny admin.'});if(given.length!==secret.length||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(secret)))return send(res,403,{error:'Tsy nahazo alalana.'});let db=load();return send(res,200,{accounts:db.accounts.filter(a=>a.role==='guichet'&&!a.approved).map(a=>({id:a.id,name:a.name,phone:a.phone,role:a.role,coop:a.coop,workplace:a.workplace,idFront:a.idFront,idBack:a.idBack,coopAuthorization:a.coopAuthorization,selfie:a.selfie})),licenseRequests:db.licenseRequests.filter(x=>x.status==='Miandry fanamarinana')})}
+if(req.method==='POST'&&p==='/api/admin/approve-account'){let secret=process.env.DIAMORA_ADMIN_TOKEN||'',given=req.headers['x-admin-token']||'';if(!secret)return send(res,503,{error:'Tsy mbola napetraka ny fanalahidin’ny admin.'});if(given.length!==secret.length||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(secret)))return send(res,403,{error:'Tsy nahazo alalana.'});let v=await body(req),db=load(),a=db.accounts.find(x=>x.phone===phone(v.phone));if(!a)return send(res,404,{error:'Tsy hita ny kaonty.'});if(a.role!=='guichet')return send(res,400,{error:'Guichetier ihany no mila fankatoavan’ny Admin.'});a.approved=true;a.trialUntil=new Date(Date.now()+90*86400000).toISOString();audit(db,{id:'admin',role:'admin'},'account_approved',a.id);save(db);return send(res,200,{user:publicUser(a),trialUntil:a.trialUntil})}
+if(req.method==='POST'&&p==='/api/admin/activate-license'){let secret=process.env.DIAMORA_ADMIN_TOKEN||'',given=req.headers['x-admin-token']||'';if(!secret)return send(res,503,{error:'Tsy mbola napetraka ny fanalahidin’ny admin.'});if(given.length!==secret.length||!crypto.timingSafeEqual(Buffer.from(given),Buffer.from(secret)))return send(res,403,{error:'Tsy nahazo alalana.'});let v=await body(req),db=load(),a=db.accounts.find(x=>x.phone===phone(v.phone));if(!a)return send(res,404,{error:'Tsy hita ny kaonty.'});let days=Math.max(1,Math.min(366,+v.days||30));a.subUntil=new Date(Date.now()+days*86400000).toISOString();let reqrow=db.licenseRequests.find(x=>x.id===v.requestId);if(reqrow)reqrow.status='Ekena';audit(db,{id:'admin',role:'admin'},'license_activated',a.id);save(db);return send(res,200,{user:publicUser(a),subUntil:a.subUntil})}
+if(req.method==='POST'&&p==='/api/register'){let v=await body(req),db=load(),ph=phone(v.phone),workers=['guichet','driver','parcelDriver'].includes(v.role);if(!v.name||!ph||ph.length<8||!v.pass||v.pass.length<8||!['guichet','driver','parcelDriver','passenger'].includes(v.role))return send(res,400,{error:'Fenoy tsara ny mombamomba ny kaonty; 8 farafahakeliny ny mot de passe.'});if(workers&&!v.coop)return send(res,400,{error:'Ilaina ny koperativa.'});if(['driver','parcelDriver'].includes(v.role)&&!v.vehicle)return send(res,400,{error:'Ilaina ny laharan’ny fiara.'});if(v.role==='guichet'&&!v.workplace)return send(res,400,{error:'Ilaina ny toerana iasana.'});let required=v.role==='guichet'?['idFront','idBack','coopAuthorization']:workers?['idFront','idBack','driverLicense','vehiclePhoto']:[];for(let k of required)if(!String(v[k]||'').startsWith('data:image/jpeg;base64,'))return send(res,400,{error:'Tsy feno na tsy mety ny antontan-taratasy: '+k});if(workers&&(!v.selfie||!String(v.selfie).startsWith('data:image/jpeg;base64,')))return send(res,400,{error:'Ilaina ny selfie.'});if(db.accounts.some(a=>a.phone===ph))return send(res,409,{error:'Efa misy kaonty amin’io laharana io.'});if(v.vehicle&&db.accounts.some(a=>a.coop===v.coop&&a.vehicle&&a.vehicle.toLowerCase()===vehicle(v.vehicle).toLowerCase()))return send(res,409,{error:'Efa mifandray amin’ny kaonty chauffeur hafa io fiara io.'});let salt=crypto.randomBytes(16).toString('hex'),hash=crypto.scryptSync(v.pass,salt,64).toString('hex'),approved=v.role!=='guichet',a={id:id('U'),name:String(v.name).slice(0,100),phone:ph,role:v.role,coop:String(v.coop||'').slice(0,100),workplace:String(v.workplace||'').slice(0,150),vehicle:vehicle(v.vehicle).slice(0,40),selfie:String(v.selfie||''),idFront:String(v.idFront||''),idBack:String(v.idBack||''),coopAuthorization:String(v.coopAuthorization||''),driverLicense:String(v.driverLicense||''),vehiclePhoto:String(v.vehiclePhoto||''),salt,hash,createdAt:new Date().toISOString(),approved,trialUntil:workers?new Date(Date.now()+90*86400000).toISOString():null,subUntil:null};db.accounts.push(a);audit(db,a,'account_created',a.id);save(db);if(!approved)return send(res,202,{pending:true,message:'Miandry fankatoavan’ny Admin ny kaonty guichetier.'});let token=crypto.randomBytes(32).toString('hex');sessions.set(token,publicUser(a));return send(res,201,{user:{...publicUser(a),reservations45d:0}},{'Set-Cookie':sessionCookie(token,2592000)})}if(req.method==='POST'&&p==='/api/login'){let v=await body(req),db=load(),ph=phone(v.phone),a=db.accounts.find(x=>x.phone===ph);if(!a)return send(res,401,{error:'Diso ny laharana na mot de passe.'});if(!a.approved&&['driver','parcelDriver'].includes(a.role)){a.approved=true;a.trialUntil=a.trialUntil||new Date(Date.now()+90*86400000).toISOString();save(db)}if(!a.approved)return send(res,403,{error:'Miandry fankatoavan’ny Admin ny kaonty guichetier.'});let test=crypto.scryptSync(String(v.pass||''),a.salt,64),expected=Buffer.from(a.hash,'hex');if(test.length!==expected.length||!crypto.timingSafeEqual(test,expected))return send(res,401,{error:'Diso ny laharana na mot de passe.'});let token=crypto.randomBytes(32).toString('hex');sessions.set(token,publicUser(a));return send(res,200,{user:{...publicUser(a),reservations45d:count45(db,a.phone)}},{'Set-Cookie':'diamora_session='+token+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000'})}
+let u=auth(req);if(!u)return send(res,401,{error:'Mila miditra aloha.'});
+if(req.method==='POST'&&p==='/api/logout'){let c=(req.headers.cookie||'').split(';').find(x=>x.trim().startsWith('diamora_session='));if(c)sessions.delete(decodeURIComponent(c.trim().split('=').slice(1).join('=')));return send(res,200,{ok:true},{'Set-Cookie':sessionCookie('',0)})}
+let db=load();
+if(req.method==='PATCH'&&p==='/api/profile'){let v=await body(req),db=load(),a=db.accounts.find(x=>x.id===u.id);if(!a)return send(res,404,{error:'Tsy hita ny kaonty.'});if(!v.name||String(v.name).trim().length<2)return send(res,400,{error:'Ampidiro ny anarana.'});let test=crypto.scryptSync(String(v.currentPass||''),a.salt,64),expected=Buffer.from(a.hash,'hex');if(test.length!==expected.length||!crypto.timingSafeEqual(test,expected))return send(res,401,{error:'Diso ny mot de passe ankehitriny.'});let old=a.name;a.name=String(v.name).trim().slice(0,100);u.name=a.name;a.updatedAt=new Date().toISOString();audit(db,u,'profile_name_changed',old+' -> '+a.name);save(db);return send(res,200,{user:publicUser(a)})}
+if(req.method==='GET'&&p==='/api/me'){let a=db.accounts.find(x=>x.id===u.id);return a?send(res,200,{user:{...publicUser(a),reservations45d:count45(db,a.phone)}}):send(res,401,{error:'Kaonty tsy hita.'})}
+if(req.method==='GET'&&p==='/api/vehicles/lookup'){if(u.role!=='guichet')return send(res,403,{error:'Guichetier ihany no mikaroka chauffeur.'});let plate=vehicle(url.searchParams.get('plate')),kind=url.searchParams.get('kind')==='parcel'?'parcel':'taxi',expected=kind==='parcel'?'parcelDriver':'driver',found=db.accounts.find(a=>a.approved&&a.coop===u.coop&&a.vehicle===plate&&a.role===expected);return send(res,200,{driver:found?{name:found.name,vehicle:found.vehicle}:null})}
+if(req.method==='GET'&&p==='/api/trips'){let ts=db.trips.filter(t=>u.role==='passenger'?t.kind!=='parcel':u.role==='guichet'?t.coop===u.coop:u.role==='driver'?t.coop===u.coop&&t.vehicle===u.vehicle&&t.kind!=='parcel':u.role==='parcelDriver'&&t.coop===u.coop&&t.vehicle===u.vehicle&&t.kind==='parcel');return send(res,200,{trips:ts.map(t=>safeTrip(t,u))})}
+if(req.method==='POST'&&p==='/api/trips'){if(!licensed(db,u))return send(res,402,{error:'Lany ny licence.'});if(u.role!=='guichet')return send(res,403,{error:'Guichetier ihany no mamorona dia.'});let v=await body(req);if(!v.from||!v.to||!v.date||!v.vehicle)return send(res,400,{error:'Tsy feno ny mombamomba ny dia.'});let kind=v.kind==='parcel'?'parcel':'taxi',vehicleNo=vehicle(v.vehicle).slice(0,40),driverAcc=db.accounts.find(a=>a.approved&&a.coop===u.coop&&a.vehicle===vehicleNo&&a.role===(kind==='parcel'?'parcelDriver':'driver'));if(!driverAcc)return send(res,409,{error:'Tsy misy chauffeur voamarina mifandray amin’io laharan-fiara sy koperativa io.'});let t={id:id('D'),coop:u.coop,kind,from:String(v.from).slice(0,100),to:String(v.to).slice(0,100),date:v.date,time:v.time||'',call:v.call||'',vehicle:vehicleNo,driver:driverAcc.name,driverId:driverAcc.id,seats:v.kind==='parcel'?0:Math.max(2,Math.min(80,+v.seats||22)),perBench:v.kind==='parcel'?0:Math.max(1,Math.min(8,+v.perBench||4)),fare:Math.max(0,+v.fare||0),share:Math.max(0,Math.min(100,+v.share||0)),bookings:[],createdAt:new Date().toISOString()};db.trips.unshift(t);audit(db,u,'trip_created',t.id);save(db);return send(res,201,{trip:t})}
+let bookRoute=p.match(/^\/api\/trips\/([^/]+)\/bookings$/);
+if(req.method==='POST'&&bookRoute){let t=db.trips.find(x=>x.id===bookRoute[1]);if(!licensed(db,u))return send(res,402,{error:'Lany ny licence.'});if(u.role!=='guichet'||!ownTrip(db,u,t))return send(res,403,{error:'Tsy mahazo manova ity dia ity.'});let v=await body(req),seats=(v.seat||[]).map(Number),occupied=t.bookings.filter(b=>b.status==='confirmed').flatMap(b=>b.seat);if(!phone(v.phone)||!seats.length||new Set(seats).size!==seats.length||seats.some(n=>n<1||n>t.seats||occupied.includes(n)))return send(res,409,{error:'Seza na laharana tsy mety, na efa voafandrika.'});let sender=db.accounts.find(a=>a.phone===phone(v.phone)&&a.role==='passenger'),count=db.trips.flatMap(x=>x.bookings).filter(b=>b.status==='confirmed'&&b.phone===phone(v.phone)&&Date.now()-Date.parse(b.createdAt)<=45*86400000).length;if(count>=6&&(!sender||!sender.subUntil||Date.parse(sender.subUntil)<Date.now()))return send(res,402,{error:'Efa mihoatra ny 6 réservation tao anatin’ny 45 andro. Mila abonnement.'});let b={id:id('R'),name:String(v.name||'').slice(0,100),phone:phone(v.phone),seat:seats,count:seats.length,paid:Math.max(0,+v.paid||0),cin:String(v.cin||'').slice(0,30),address:String(v.address||'').slice(0,150),status:'confirmed',createdAt:new Date().toISOString()};t.bookings.push(b);audit(db,u,'booking_confirmed',b.id);save(db);return send(res,201,{booking:b,trip:safeTrip(t,u)})}
+let bookingRoute=p.match(/^\/api\/bookings\/([^/]+)$/);
+if(req.method==='PATCH'&&bookingRoute){let t=db.trips.find(x=>x.coop===u.coop&&x.bookings.some(b=>b.id===bookingRoute[1]));if(!licensed(db,u))return send(res,402,{error:'Lany ny licence.'});if(u.role!=='guichet'||!t)return send(res,403,{error:'Tsy mahazo manova ity réservation ity.'});let b=t.bookings.find(x=>x.id===bookingRoute[1]),v=await body(req);if(v.status==='cancelled'){b.status='cancelled';b.cancelledAt=new Date().toISOString()}else{let seats=(v.seat||b.seat).map(Number),taken=t.bookings.filter(x=>x!==b&&x.status==='confirmed').flatMap(x=>x.seat);if(seats.length!==b.count||new Set(seats).size!==seats.length||seats.some(n=>n<1||n>t.seats||taken.includes(n)))return send(res,409,{error:'Misy seza efa voafandrika na tsy mety.'});b.name=String(v.name??b.name).slice(0,100);b.phone=phone(v.phone||b.phone);b.paid=Math.max(0,+(v.paid??b.paid));b.seat=seats}audit(db,u,'booking_updated',b.id);save(db);return send(res,200,{trip:safeTrip(t,u)})}
+if(req.method==='GET'&&p==='/api/parcels'){let ps=db.parcels.filter(x=>u.role==='guichet'?x.coop===u.coop:u.role==='passenger'?x.senderPhone===u.phone:u.role==='parcelDriver'&&db.trips.some(t=>t.id===x.trip&&t.coop===u.coop&&t.vehicle===u.vehicle));return send(res,200,{parcels:ps.map(x=>u.role==='passenger'?{...x,phone:x.senderPhone}:x)})}
+if(req.method==='POST'&&p==='/api/parcels'){if(!licensed(db,u))return send(res,402,{error:'Lany ny licence.'});if(u.role!=='guichet')return send(res,403,{error:'Guichetier ihany no manoratra colis.'});let v=await body(req),t=db.trips.find(x=>x.id===v.trip&&x.coop===u.coop);if(!t||!v.item||!phone(v.phone))return send(res,400,{error:'Hamarino ny dia sy ny mombamomba ny colis.'});let c={id:id('C'),coop:u.coop,trip:t.id,item:String(v.item).slice(0,150),weight:String(v.weight||'').slice(0,50),from:String(v.from||'').slice(0,100),senderPhone:phone(v.phone),to:String(v.to||'').slice(0,100),place:String(v.place||'').slice(0,150),price:Math.max(0,+v.price||0),paid:Math.max(0,+v.paid||0),photo:String(v.photo||'').startsWith('data:image/jpeg;base64,')?String(v.photo):'',status:'Voaray tao amin’ny guichet',updated:new Date().toISOString()};db.parcels.unshift(c);audit(db,u,'parcel_created',c.id);save(db);return send(res,201,{parcel:c})}
+let parcelRoute=p.match(/^\/api\/parcels\/([^/]+)$/);
+if(req.method==='PATCH'&&parcelRoute){let c=db.parcels.find(x=>x.id===parcelRoute[1]);if(!c)return send(res,404,{error:'Tsy hita ny colis.'});let t=db.trips.find(x=>x.id===c.trip),allowed=u.role==='guichet'&&c.coop===u.coop||u.role==='parcelDriver'&&t&&t.coop===u.coop&&t.vehicle===u.vehicle;if(!allowed)return send(res,403,{error:'Tsy mahazo manavao ity colis ity.'});if(!licensed(db,u))return send(res,402,{error:'Lany ny licence.'});let v=await body(req);if(v.status)c.status=String(v.status);c.updated=new Date().toISOString();audit(db,u,'parcel_status_updated',c.id);save(db);return send(res,200,{parcel:c})}
+if(req.method==='POST'&&p==='/api/license-requests'){let v=await body(req),r={id:id('L'),account:u.id,phone:u.phone,amount:Math.max(0,+v.amount||0),reference:String(v.reference||'').slice(0,100),status:'Miandry fanamarinana',createdAt:new Date().toISOString()};db.licenseRequests.push(r);audit(db,u,'license_requested',r.id);save(db);return send(res,201,{request:r})}
+return send(res,404,{error:'Tsy misy io lalana io.'})
+}catch(e){send(res,e.status||500,{error:e.status?e.message:'Nisy olana tamin’ny fangatahana.'})}}
+const host=process.env.HOST||'127.0.0.1',port=Number(process.env.PORT||8080);http.createServer(run).listen(port,host,()=>console.log('DiaMora mandeha amin’ny http://'+host+':'+port));
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\Sokafy-HTTPS.bat
+==========================================
+@echo off
+cd /d "%~dp0"
+powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0Sokafy-HTTPS.ps1"
+pause
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\Sokafy-HTTPS.ps1
+==========================================
+param([string]$CloudflaredPath = (Join-Path $PSScriptRoot '..\..\work\cloudflared.exe'))
+$ErrorActionPreference = 'Stop'
+$resolved = [System.IO.Path]::GetFullPath($CloudflaredPath)
+if (-not (Test-Path -LiteralPath $resolved -PathType Leaf)) {
+    Write-Host 'Tsy hita ny cloudflared.exe.' -ForegroundColor Yellow
+    Write-Host 'Sintomy amin’ny rohy ofisialy Cloudflare, dia tehirizo ao amin’ny work\cloudflared.exe:'
+    Write-Host 'https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe'
+    Read-Host 'Tsindrio Enter rehefa vonona'
+    exit 1
+}
+try { $null = Invoke-WebRequest -Uri 'http://127.0.0.1:8080/' -UseBasicParsing -TimeoutSec 5 }
+catch {
+    Write-Host 'Tsy mandeha ny app eo an-toerana. Alefaso aloha ny Manomboka.bat.' -ForegroundColor Red
+    Read-Host 'Tsindrio Enter rehefa vonona'
+    exit 1
+}
+$email = Read-Host 'Ampidiro ny email nahazo alalana hiditra'
+if ($email -notmatch '^[^\s@]+@[^\s@]+\.[^\s@]+$') { Write-Host 'Tsy mety ny endriky ny email.' -ForegroundColor Red; exit 1 }
+Write-Host 'Mamorona rohy HTTPS vonjimaika. Ampidiro ny email nomena alalana.' -ForegroundColor Green
+Write-Host 'Tazomy misokatra ity varavarankely ity; ajanony amin’ny Ctrl+C rehefa vita.'
+& $resolved tunnel --url 'http://127.0.0.1:8080' --allowed-mail $email
+
+
+
+==========================================
+FICHIER: D:\DIAMORA\styles.css
+==========================================
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@600;700;800&display=swap');:root{--ink:#182b27;--muted:#71807b;--green:#176b52;--deep:#123e35;--lime:#d9f36a;--line:#e5ebe7;--paper:#f5f7f5;--white:#fff;--amber:#fff2d8;--red:#b64d44;--shadow:0 12px 32px #183a2b0c}*{box-sizing:border-box}body{margin:0;background:var(--paper);font-family:'DM Sans',system-ui,sans-serif;color:var(--ink)}button,input,select{font:inherit}button{cursor:pointer;border:0}.shell{max-width:1180px;margin:auto;min-height:100vh}.topbar{background:var(--deep);color:#fff;padding:14px 22px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:3}.brand{display:flex;gap:11px;align-items:center;font:800 19px Manrope,sans-serif}.brandmark{width:36px;height:36px;border-radius:12px;background:var(--lime);color:var(--deep);display:grid;place-items:center}.profile{display:flex;align-items:center;gap:9px;font-size:13px}.avatar{width:34px;height:34px;border-radius:50%;background:#ffffff25;display:grid;place-items:center;font-weight:800}.layout{display:grid;grid-template-columns:210px 1fr;min-height:calc(100vh - 64px)}aside{padding:24px 14px;border-right:1px solid var(--line);background:#fbfcfb}.navlabel{font-size:10px;color:#99a49f;font-weight:800;letter-spacing:1.2px;padding:8px 12px}.navbtn{width:100%;text-align:left;padding:12px;border-radius:12px;color:#687771;background:transparent;font-weight:600;display:flex;align-items:center;gap:11px;margin:3px 0}.navbtn.active,.navbtn:hover{background:#eaf3ee;color:var(--green)}.navbtn .ico{font-size:17px;width:22px;text-align:center}.main{padding:30px 34px 80px;max-width:1000px;width:100%;margin:auto}.eyebrow{font-size:11px;text-transform:uppercase;letter-spacing:1.4px;color:var(--green);font-weight:800}.heading{font:800 clamp(24px,4vw,34px) Manrope,sans-serif;letter-spacing:-1.2px;margin:8px 0 6px}.sub{color:var(--muted);margin:0 0 23px;font-size:14px}.grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(3,minmax(0,1fr));margin:22px 0}.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow)}.statlabel{font-size:12px;color:var(--muted);font-weight:600}.statnum{font:800 27px Manrope;margin-top:8px}.statfoot,.muted{font-size:12px;color:var(--muted);margin-top:5px}.row{display:flex;align-items:center;justify-content:space-between;gap:12px}.sectiontitle{font:700 17px Manrope;margin:0}.toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.btn{background:var(--green);color:white;padding:11px 15px;border-radius:11px;font-weight:700;font-size:13px}.btn:hover{background:#10543f}.btn.secondary{background:#edf4ef;color:var(--green)}.btn.outline{background:white;border:1px solid var(--line);color:var(--ink)}.btn.small{padding:8px 11px;font-size:12px}.triplist{display:grid;margin-top:13px}.trip{display:grid;grid-template-columns:1.3fr 1fr 1fr auto;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.trip:first-child{border-top:0}.route{font-weight:800}.badge{display:inline-flex;align-items:center;border-radius:30px;background:#edf5ef;color:var(--green);padding:6px 9px;font-size:11px;font-weight:700}.badge.wait{background:var(--amber);color:#94671c}.seatlayout{margin:15px 0;padding:17px;background:#f6f8f6;border-radius:15px}.seatfront{text-align:center;font-size:10px;color:#8b9991;margin-bottom:13px}.seatrows{display:grid;gap:9px}.seatrow{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.seatrow.front{max-width:260px;margin:auto}.seat{min-height:43px;border:1px solid #dce4df;background:white;border-radius:10px;font-weight:800;color:#53625b;font-size:12px}.seat.taken{background:#dff0e5;border-color:#c5e2cf;color:#216343}.seat.waiting{background:#fff0d1;border-color:#f0d79f;color:#94671c}.seat.free:hover{border-color:var(--green);background:#eff7f2}.seat small{display:block;font-size:9px;font-weight:500}.legend{display:flex;gap:14px;font-size:11px;color:var(--muted);margin:12px 0}.dot{display:inline-block;width:9px;height:9px;border-radius:3px;background:white;border:1px solid #ccd6cf;margin-right:5px}.dot.taken{background:#dff0e5;border:0}.field{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}.field label{font-size:12px;font-weight:700;color:#51615a}.field input,.field select{padding:11px 12px;border:1px solid #dfe6e1;border-radius:10px;background:white;color:var(--ink);width:100%}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.wide{grid-column:1/-1}.notice{background:#eff6f1;border:1px solid #dbece1;border-radius:13px;padding:13px 15px;font-size:12px;color:#315945;line-height:1.6;margin-top:14px}.parcel{display:grid;grid-template-columns:1fr auto;gap:12px;padding:15px 0;border-top:1px solid var(--line)}.parcel:first-child{border-top:0}.timeline{display:flex;gap:5px;margin:20px 0}.step{flex:1;text-align:center;font-size:9px;color:#9aa49f}.step:before{content:'';display:block;width:11px;height:11px;border-radius:50%;background:#dce4df;margin:0 auto 6px}.step.done{color:var(--green);font-weight:700}.step.done:before{background:var(--green)}.search{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}.empty{text-align:center;padding:28px;color:var(--muted)}.loginbg{min-height:100vh;background:radial-gradient(ellipse at 80% 0,#d9f36a 0,transparent 32%),var(--deep);display:grid;place-items:center;padding:22px}.loginbox{background:white;border-radius:24px;padding:30px;width:min(100%,440px);box-shadow:0 25px 90px #071e1870}.loginbox .brand{color:var(--deep);margin-bottom:24px}.loginbox h1{font:800 27px Manrope;margin:0 0 8px}.loginbox p{font-size:13px;color:var(--muted);line-height:1.5}.demogrid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:12px 0}.divider{text-align:center;color:#a0aaa4;font-size:10px;margin:17px 0}dialog{border:0;border-radius:20px;padding:0;width:min(94vw,570px);max-height:90vh;box-shadow:0 30px 100px #132e2580}dialog::backdrop{background:#0e2922a8}.modalhead,.modalfoot{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}.modalfoot{justify-content:flex-end;gap:8px;border-top:1px solid var(--line);border-bottom:0}.modalbody{padding:18px 20px;max-height:72vh;overflow:auto}.close{border:0;border-radius:50%;width:30px;height:30px;font-size:19px}.mobile-nav{display:none}.toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--deep);color:white;padding:12px 18px;border-radius:12px;z-index:9;font-size:13px}@media(max-width:760px){.layout{display:block}aside{display:none}.main{padding:22px 15px 90px}.stats{gap:8px}.stats .card{padding:13px}.statnum{font-size:21px}.trip{grid-template-columns:1fr auto}.trip>div:nth-child(2),.trip>div:nth-child(3){grid-column:1}.trip>button{grid-column:2;grid-row:1/4}.mobile-nav{display:flex;position:fixed;bottom:0;left:0;right:0;background:white;border-top:1px solid var(--line);padding:5px 6px calc(6px + env(safe-area-inset-bottom));justify-content:space-around;z-index:4}.mobile-nav .navbtn{width:auto;display:flex;flex-direction:column;gap:3px;padding:6px 9px;font-size:9px;margin:0}.formgrid,.search{grid-template-columns:1fr}.wide{grid-column:auto}.profile span{display:none}.card{padding:15px}.timeline{overflow:auto}.step{min-width:62px}}
+
+
+==========================================
+FICHIER: D:\DIAMORA\sw.js
+==========================================
+const CACHE='diamora-v4';self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(['./','./index.html','./styles.css','./app.js','./manifest.json','./icon.svg']))));self.addEventListener('fetch',e=>{let u=new URL(e.request.url);if(u.pathname.startsWith('/api/')){e.respondWith(fetch(e.request));return}if(e.request.method==='GET')e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(resp=>{if(resp.ok){let copy=resp.clone();caches.open(CACHE).then(c=>c.put(e.request,copy))}return resp}).catch(()=>caches.match('./index.html'))))});self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))));
+
+

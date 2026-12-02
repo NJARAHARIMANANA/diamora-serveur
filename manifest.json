@@ -1,0 +1,17 @@
+{
+  "name": "DiaMora — Fitaterana",
+  "short_name": "DiaMora",
+  "lang": "mg",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f5f7f5",
+  "theme_color": "#123e35",
+  "icons": [
+    {
+      "src": "icon-taxibrousse.svg",
+      "sizes": "192x192 512x512 any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

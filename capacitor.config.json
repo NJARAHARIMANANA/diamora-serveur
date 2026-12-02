@@ -1,0 +1,8 @@
+{
+  "appId": "mg.diamora.app",
+  "appName": "DiaMora",
+  "webDir": "www",
+  "server": {
+    "cleartext": true
+  }
+}

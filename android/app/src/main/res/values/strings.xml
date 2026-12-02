@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">DiaMora</string>
+    <string name="title_activity_main">DiaMora</string>
+    <string name="package_name">mg.diamora.app</string>
+    <string name="custom_url_scheme">mg.diamora.app</string>
+</resources>
