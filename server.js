@@ -66,6 +66,41 @@ async function handleApi(req, res) {
       let r45=acc?count45(db,acc.phone):0;
       return send(res,200,{user:{...publicUser(acc||u),remote:true,reservations45d:r45}});
     }
+    if(req.method==='POST'&&p==='/api/register'){
+      let v=await body(req);
+      let rRole=(v.role==='owner'||v.role==='tompona fiara'||v.role==='tompona_fiara')?'owner':v.role;
+      let allowedRoles=['passenger','guichet','driver','parcelDriver','owner'];
+      if(!allowedRoles.includes(rRole))return send(res,400,{error:'Tsy ekena ity anjara asa ity.'});
+      let nm=String(v.name||'').trim(),ph=phone(v.phone||''),pw=String(v.pass||'');
+      if(nm.length<2||!ph||pw.length<8)return send(res,400,{error:'Fenoy tsara ny anarana, finday, ary mot de passe (8+ litera).'});
+      if((db.accounts||[]).some(a=>phone(a.phone)===ph))return send(res,409,{error:'Efa misy kaonty mampiasa io laharana finday io.'});
+      let needsApproval=['guichet','driver','parcelDriver','owner'].includes(rRole);
+      let vehNo=vehicle(v.vehicle||v.plate||v.vehiclePlate||'').slice(0,40);
+      let acc={
+        id:id('U'),
+        name:nm.slice(0,100),
+        phone:ph,
+        pass:pw,
+        role:rRole,
+        coop:String(v.coop||'').slice(0,100),
+        workplace:String(v.workplace||'').slice(0,100),
+        vehicle:vehNo,
+        plate:vehNo,
+        approved:!needsApproval,
+        trialUntil:new Date(Date.now()+90*86400000).toISOString(),
+        createdAt:new Date().toISOString()
+      };
+      db.accounts=db.accounts||[];
+      db.accounts.push(acc);
+      if(typeof audit==='function')audit(db,acc,'account_registered',acc.id);
+      save(db);
+      if(needsApproval){
+        return send(res,201,{pending:true,message:'Voaray ny fangatahana kaonty. Miandry fankatoavan?ny Admin alohan?ny hidirana.'});
+      }
+      let token=crypto.randomBytes(32).toString('hex');
+      sessions.set(token,{user:publicUser(acc),expiresAt:Date.now()+SESSION_AGE*1000});
+      return send(res,201,{user:{...publicUser(acc),remote:true,reservations45d:0}},{'Set-Cookie':sessionCookie(token,SESSION_AGE)});
+    }
     if(req.method==='POST'&&p==='/api/login'){
       let v=await body(req),ph=phone(v.phone),ip=clientIp(req);
       let wait=checkLoginLimit(ip,ph);
