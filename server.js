@@ -186,6 +186,29 @@ async function handleApi(req, res) {
       save(db);
       return send(res,200,{ok:true,account:publicUser(acc),driver:publicUser(acc)});
     }
+    
+    let adminApproveRoute=p.match(/^\/api\/admin\/accounts\/([^/]+)\/approve$/);
+    if(req.method==='GET'&&p==='/api/admin/accounts'){
+      let tok=String(req.headers['x-admin-token']||(req.headers.authorization||'').replace(/^Bearer\s+/i,'')).trim();
+      if(!process.env.DIAMORA_ADMIN_TOKEN||tok!==process.env.DIAMORA_ADMIN_TOKEN)return send(res,401,{error:'Tsy nahazo alalana (Admin token).'});
+      let list=(db.accounts||[]).map(a=>({...publicUser(a),approved:a.approved!==false,approvedByAdmin:!!a.approvedByAdmin,carteGrise:a.carteGrise||'',plate:a.plate||a.vehicle||'',createdAt:a.createdAt||''}));
+      return send(res,200,{accounts:list});
+    }
+    if((req.method==='POST'||req.method==='PATCH')&&adminApproveRoute){
+      let tok=String(req.headers['x-admin-token']||(req.headers.authorization||'').replace(/^Bearer\s+/i,'')).trim();
+      if(!process.env.DIAMORA_ADMIN_TOKEN||tok!==process.env.DIAMORA_ADMIN_TOKEN)return send(res,401,{error:'Tsy nahazo alalana (Admin token).'});
+      let v=await body(req).catch(()=>({}));
+      let targetId=adminApproveRoute[1]||v.id||v.accountId;
+      let acc=(db.accounts||[]).find(a=>a.id===targetId||phone(a.phone)===phone(v.phone||''));
+      if(!acc)return send(res,404,{error:'Tsy hita io kaonty io.'});
+      acc.approved=v.approved===false?false:true;
+      acc.approvedByAdmin=acc.approved;
+      acc.approvedAt=new Date().toISOString();
+      acc.approvedBy='Admin';
+      if(typeof audit==='function')audit(db,{id:'admin',role:'admin'},'admin_account_approved',acc.id);
+      save(db);
+      return send(res,200,{ok:true,account:{...publicUser(acc),approved:acc.approved,approvedByAdmin:acc.approvedByAdmin}});
+    }
     return send(res,404,{error:'Tsy misy io lalana io.'});
   } catch(e) {
     return send(res,e.status||500,{error:e.status?e.message:'Nisy olana tamin’ny fangatahana.'});
