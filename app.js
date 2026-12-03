@@ -2098,3 +2098,14 @@ function openCameraScanner(label, facingMode, isScanDoc){
     });
   }, 300);
 })();
+
+/* DIAMORA_ADMIN_HTML_REDIRECT */
+(function(){
+  function goAdminHtml(){
+    if (location.hash === "#admin") {
+      location.href = "./admin.html";
+    }
+  }
+  window.addEventListener("hashchange", goAdminHtml);
+  goAdminHtml();
+})();

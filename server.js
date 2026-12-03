@@ -261,6 +261,17 @@ async function handleApi(req, res) {
       save(db);
       return send(res,200,{ok:true,message:'Voasolo ny mot de passe. Afaka miditra ianao izao.'});
     }
+    
+    /* DIAMORA_SERVE_ADMIN_FILES */
+    if(req.method==='GET'&&(p==='/admin'||p==='/admin.html'||p==='/admin.js')){
+      const targetFile=p==='/admin.js'?'admin.js':'admin.html';
+      const fullPath=require('path').join(__dirname,targetFile);
+      if(fs.existsSync(fullPath)){
+        const cType=targetFile.endsWith('.js')?'application/javascript; charset=utf-8':'text/html; charset=utf-8';
+        res.writeHead(200,{'Content-Type':cType});
+        return res.end(fs.readFileSync(fullPath));
+      }
+    }
     return send(res,404,{error:'Tsy misy io lalana io.'});
   } catch(e) {
     return send(res,e.status||500,{error:e.status?e.message:'Nisy olana tamin’ny fangatahana.'});
