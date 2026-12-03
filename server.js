@@ -209,6 +209,16 @@ async function handleApi(req, res) {
       save(db);
       return send(res,200,{ok:true,account:{...publicUser(acc),approved:acc.approved,approvedByAdmin:acc.approvedByAdmin}});
     }
+    
+    if(req.method==='GET'&&p==='/api/app-version'){
+      return send(res,200,{
+        appId:'mg.diamora.app',
+        latestVersion:String(process.env.APP_LATEST_VERSION||'1.0.1'),
+        minSupportedVersion:String(process.env.APP_MIN_VERSION||'1.0.0'),
+        message:String(process.env.APP_UPDATE_MESSAGE||'Misy fanavaozana vaovao ho an?ny DiaMora.'),
+        apkUrl:String(process.env.APP_APK_URL||'')
+      });
+    }
     return send(res,404,{error:'Tsy misy io lalana io.'});
   } catch(e) {
     return send(res,e.status||500,{error:e.status?e.message:'Nisy olana tamin’ny fangatahana.'});

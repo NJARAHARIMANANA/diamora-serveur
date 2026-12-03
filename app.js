@@ -1016,37 +1016,7 @@ document.addEventListener("click", function (ev) {
     renderDedicatedOwnerInterface();
   }
 
-  function injectDemoOwnerButton() {
-    if (document.getElementById("dm-demo-owner-btn")) return;
-
-    const candidates = Array.from(document.querySelectorAll("button, div, section, p, span"));
-    const anchor = candidates.find((el) => {
-      if (!el || el.children.length > 8) return false;
-      const txt = (el.textContent || "").toLowerCase();
-      return (
-        (txt.includes("chauffeur") || txt.includes("admin") || txt.includes("mpandeha")) &&
-        (txt.includes("demo") || el.closest("[id*='demo'], [class*='demo'], [id*='login'], [class*='login']"))
-      );
-    });
-
-    const parent =
-      (anchor && (anchor.closest("[id*='demo'], [class*='demo']") || anchor.parentElement)) ||
-      null;
-    if (!parent) return;
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "dm-demo-owner-btn";
-    btn.textContent = "Tompona fiara (1234 TBA)";
-    btn.style.cssText =
-      "margin:6px 4px;padding:8px 12px;border-radius:8px;border:1px solid #0f5132;background:#ecfdf5;color:#065f46;font-weight:700;cursor:pointer;";
-    btn.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      setActiveUser(Object.assign({}, DEMO_OWNER));
-    });
-    parent.appendChild(btn);
-  }
+  function injectDemoOwnerButton(){}
 
   function computeOwnerData(ownerAcc, d) {
     const plates = new Set(
@@ -1406,3 +1376,157 @@ function openCameraScanner(label, facingMode, isScanDoc){
     });
   });
 }
+
+/* DIAMORA_PROD_SPRINTER_BRANDING_V1 */
+(function(){
+  if (window.__dmProdSprinterV1) return;
+  window.__dmProdSprinterV1 = true;
+
+  const SPRINTER_LOGO_SVG =
+    '<svg viewBox="0 0 120 56" width="54" height="28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sprinter DiaMora">' +
+      '<rect x="6" y="10" width="92" height="32" rx="7" fill="#0f766e"/>' +
+      '<path d="M98 16h10l6 11v15H98V16z" fill="#115e59"/>' +
+      '<rect x="14" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="34" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="54" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="74" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<path d="M100 18h6l4 8h-10v-8z" fill="#bae6fd"/>' +
+      '<rect x="6" y="30" width="108" height="4" fill="#f59e0b"/>' +
+      '<circle cx="28" cy="44" r="7" fill="#0f172a"/><circle cx="28" cy="44" r="3" fill="#cbd5e1"/>' +
+      '<circle cx="92" cy="44" r="7" fill="#0f172a"/><circle cx="92" cy="44" r="3" fill="#cbd5e1"/>' +
+    '</svg>';
+
+  function hideDemoButtons(){
+    document.querySelectorAll("button, a").forEach(el=>{
+      const t = (el.textContent || "").trim().toLowerCase();
+      if (t.includes("demo") || el.id === "dm-demo-owner-btn") {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  function applySprinterBranding(){
+    hideDemoButtons();
+    // Soloina ny logo sy teny faneva eo amin'ny lohany / fidirana
+    document.querySelectorAll(".brand, .logo, header h1, .login-title").forEach(el=>{
+      if (!el.dataset.dmSprinterApplied) {
+        el.dataset.dmSprinterApplied = "1";
+        el.innerHTML =
+          '<span style="display:inline-flex;align-items:center;gap:10px;vertical-align:middle;">' +
+            SPRINTER_LOGO_SVG +
+            '<span><strong style="display:block;line-height:1.1;">DiaMora</strong>' +
+            '<small style="font-size:12px;font-weight:600;color:#0f766e;">Fitaterana mirindra ny dia mora</small></span>' +
+          '</span>';
+      }
+    });
+    document.querySelectorAll(".subtitle, .tagline, .brand-sub").forEach(el=>{
+      el.textContent = "Fitaterana mirindra ny dia mora";
+    });
+  }
+
+  function showSprinterSplash(){
+    if (document.getElementById("dm-sprinter-splash")) return;
+    const style = document.createElement("style");
+    style.textContent =
+      "@keyframes dmDriveSprinter{0%{transform:translateX(-115%);}45%{transform:translateX(0%);}75%{transform:translateX(0%);}100%{transform:translateX(120%);}}" +
+      "@keyframes dmWheelSpin{0%{transform:translateY(0);}50%{transform:translateY(-1.5px);}100%{transform:translateY(0);}}" +
+      "@keyframes dmPassWave{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}";
+    document.head.appendChild(style);
+
+    const splash = document.createElement("div");
+    splash.id = "dm-sprinter-splash";
+    splash.style.cssText = "position:fixed;inset:0;z-index:999999;background:linear-gradient(160deg,#064e3b 0%,#0f766e 55%,#0284c7 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden;transition:opacity 0.45s ease;";
+    splash.innerHTML =
+      '<div style="width:100%;max-width:360px;overflow:hidden;padding:12px 0;">' +
+        '<div style="animation:dmDriveSprinter 2.4s cubic-bezier(.22,.8,.36,1) forwards;">' +
+          '<svg viewBox="0 0 260 110" width="100%" height="110" fill="none" xmlns="http://www.w3.org/2000/svg" style="animation:dmWheelSpin 0.35s infinite;">' +
+            '<!-- Sprinter Body -->' +
+            '<rect x="14" y="20" width="184" height="62" rx="12" fill="#ffffff"/>' +
+            '<path d="M198 30h24l16 22v30h-40V30z" fill="#f1f5f9"/>' +
+            '<!-- Varavarankely + Mpandeha ao anatiny -->' +
+            '<rect x="26" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="43" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s infinite;"/>' +
+            '<path d="M35 51c1.5-5 14.5-5 16 0" fill="#0284c7"/>' +
+            '<rect x="68" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="85" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s 0.15s infinite;"/>' +
+            '<path d="M77 51c1.5-5 14.5-5 16 0" fill="#f59e0b"/>' +
+            '<rect x="110" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="127" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s 0.3s infinite;"/>' +
+            '<path d="M119 51c1.5-5 14.5-5 16 0" fill="#10b981"/>' +
+            '<rect x="152" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="169" cy="38" r="4.5" fill="#0f172a"/>' +
+            '<path d="M161 51c1.5-5 14.5-5 16 0" fill="#6366f1"/>' +
+            '<!-- Chauffeur eo aloha -->' +
+            '<path d="M203 34h16l11 16h-27V34z" fill="#7dd3fc"/>' +
+            '<circle cx="212" cy="43" r="4.2" fill="#0f172a"/>' +
+            '<!-- Tsipika haingo -->' +
+            '<rect x="14" y="58" width="224" height="7" fill="#f59e0b"/>' +
+            '<!-- Kodiarana -->' +
+            '<circle cx="62" cy="84" r="14" fill="#0f172a"/><circle cx="62" cy="84" r="6" fill="#cbd5e1"/>' +
+            '<circle cx="192" cy="84" r="14" fill="#0f172a"/><circle cx="192" cy="84" r="6" fill="#cbd5e1"/>' +
+          '</svg>' +
+        '</div>' +
+      '</div>' +
+      '<div style="height:3px;width:240px;background:rgba(255,255,255,0.35);border-radius:99px;margin-bottom:14px;"></div>' +
+      '<div style="font-size:24px;font-weight:900;letter-spacing:0.5px;">DiaMora</div>' +
+      '<div style="font-size:15px;font-weight:600;color:#fef3c7;margin-top:4px;text-align:center;">Fitaterana mirindra ny dia mora</div>';
+
+    document.body.appendChild(splash);
+    setTimeout(()=>{
+      splash.style.opacity = "0";
+      setTimeout(()=>{ if(splash.parentNode) splash.parentNode.removeChild(splash); }, 450);
+    }, 2200);
+  }
+
+  document.addEventListener("DOMContentLoaded", ()=>{
+    showSprinterSplash();
+    applySprinterBranding();
+  });
+  window.addEventListener("load", applySprinterBranding);
+  setInterval(applySprinterBranding, 1200);
+})();
+
+/* DIAMORA_VERSION_CHECK_V1 */
+(function(){
+  if (window.__dmVerCheckV1) return;
+  window.__dmVerCheckV1 = true;
+  const CURRENT_APP_VERSION = "1.0.1";
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+
+  function parseVer(v){
+    return String(v || "0.0.0").split(".").map(n => parseInt(n, 10) || 0);
+  }
+  function isNewerVersion(remote, local){
+    const a = parseVer(remote), b = parseVer(local);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const x = a[i] || 0, y = b[i] || 0;
+      if (x > y) return true;
+      if (x < y) return false;
+    }
+    return false;
+  }
+
+  async function checkAppUpdate(){
+    try {
+      const res = await fetch(API_BASE + "/api/app-version", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.latestVersion && isNewerVersion(data.latestVersion, CURRENT_APP_VERSION)) {
+        if (document.getElementById("dm-update-banner")) return;
+        const bar = document.createElement("div");
+        bar.id = "dm-update-banner";
+        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:14px;z-index:99998;background:#0f172a;color:#fff;padding:12px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;";
+        const linkHtml = data.apkUrl
+          ? '<a href="' + String(data.apkUrl).replace(/"/g, "&quot;") + '" target="_blank" rel="noopener" style="padding:7px 12px;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap;">Haka v' + String(data.latestVersion).replace(/</g, "&lt;") + '</a>'
+          : '<span style="padding:5px 10px;border-radius:8px;background:#0284c7;font-weight:700;white-space:nowrap;">v' + String(data.latestVersion).replace(/</g, "&lt;") + '</span>';
+        bar.innerHTML =
+          '<div><b>Mise ? jour (v' + String(data.latestVersion).replace(/</g, "&lt;") + ')</b><div style="color:#cbd5e1;font-size:12px;">' + String(data.message || "Misy fanavaozana vaovao.").replace(/</g, "&lt;") + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' + linkHtml + '<button type="button" id="dmCloseUpd" style="background:transparent;color:#94a3b8;border:0;font-size:16px;cursor:pointer;">?</button></div>';
+        document.body.appendChild(bar);
+        document.getElementById("dmCloseUpd").onclick = () => bar.remove();
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("load", () => setTimeout(checkAppUpdate, 2600));
+})();
