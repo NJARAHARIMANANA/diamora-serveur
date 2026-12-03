@@ -1931,3 +1931,170 @@ function openCameraScanner(label, facingMode, isScanDoc){
     renderTripHistoryCard();
   }, 800);
 })();
+
+/* DIAMORA_CAMERA_FORCE_DIRECT_V4 */
+(function(){
+  if (window.__dmCamForceDirectV4) return;
+  window.__dmCamForceDirectV4 = true;
+
+  function triggerPermissionDialog(label, facingMode, retryFn){
+    const old = document.getElementById("dm-cam-auto-perm");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.id = "dm-cam-auto-perm";
+    box.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+    box.innerHTML =
+      '<div style="width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.35);">' +
+        '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">Autorisation Camera</div>' +
+        '<p style="font-size:14px;color:#334155;line-height:1.45;margin:0 0 14px;">Alefaso ny <b>autorisation Camera</b> ho an?ny <b>' + esc(label || "Sary") + '</b> mba hakana sary mivantana eto.</p>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+          '<button type="button" id="dmPermCloseBtn" style="padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:700;">Akatona</button>' +
+          '<button type="button" id="dmPermRetryBtn" style="padding:10px 16px;border-radius:10px;border:0;background:#0f766e;color:#fff;font-weight:800;">Alefaso Camera</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(box);
+    document.getElementById("dmPermCloseBtn").onclick = () => box.remove();
+    document.getElementById("dmPermRetryBtn").onclick = () => {
+      box.remove();
+      if (typeof retryFn === "function") retryFn();
+    };
+  }
+
+  async function openDirectCameraStream(facingMode){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("UNSUPPORTED");
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: facingMode ? { facingMode: { ideal: facingMode } } : { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+    } catch (e) {
+      if (e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError")) {
+        throw e;
+      }
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+  }
+
+  window.openCameraScanner = function(label, facingMode, isScanDoc){
+    return new Promise((resolve, reject) => {
+      const start = async () => {
+        try {
+          const stream = await openDirectCameraStream(facingMode);
+          const layer = document.createElement("div");
+          layer.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;justify-content:space-between;padding:14px;";
+
+          const head = document.createElement("div");
+          head.style.cssText = "display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:8px;";
+          head.innerHTML = '<b>' + esc((isScanDoc ? "Scan Camera ? " : "Camera ? ") + (label || "Sary")) + '</b>';
+          const xBtn = document.createElement("button");
+          xBtn.type = "button";
+          xBtn.textContent = "?";
+          xBtn.style.cssText = "background:#1e293b;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-size:16px;";
+          head.appendChild(xBtn);
+
+          const video = document.createElement("video");
+          video.autoplay = true;
+          video.playsInline = true;
+          video.muted = true;
+          video.srcObject = stream;
+          video.style.cssText = "width:100%;max-height:74vh;object-fit:cover;border-radius:14px;background:#111;";
+
+          const foot = document.createElement("div");
+          foot.style.cssText = "display:flex;justify-content:center;margin-top:10px;";
+          const capBtn = document.createElement("button");
+          capBtn.type = "button";
+          capBtn.textContent = isScanDoc ? "Alaivo Scan" : "Alaivo sary";
+          capBtn.style.cssText = "padding:12px 24px;border-radius:999px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:15px;";
+          foot.appendChild(capBtn);
+
+          const stopAll = () => {
+            stream.getTracks().forEach(t => t.stop());
+            layer.remove();
+          };
+
+          xBtn.onclick = () => { stopAll(); reject(new Error("CANCELLED")); };
+          capBtn.onclick = () => {
+            const cvs = document.createElement("canvas");
+            const w = video.videoWidth || 1000;
+            const h = video.videoHeight || 750;
+            const sc = Math.min(1, 1000 / Math.max(w, h));
+            cvs.width = Math.round(w * sc);
+            cvs.height = Math.round(h * sc);
+            cvs.getContext("2d").drawImage(video, 0, 0, cvs.width, cvs.height);
+            const out = cvs.toDataURL("image/jpeg", 0.72);
+            stopAll();
+            resolve(out);
+          };
+
+          layer.append(head, video, foot);
+          document.body.appendChild(layer);
+        } catch (err) {
+          triggerPermissionDialog(label, facingMode, () => {
+            start().then(resolve).catch(reject);
+          });
+        }
+      };
+      start();
+    });
+  };
+
+  setInterval(() => {
+    const pBtn = document.getElementById("dmParcelCamBtn");
+    const pf = document.getElementById("pf");
+    if (pBtn && pf && !pBtn.dataset.dmBound) {
+      pBtn.dataset.dmBound = "1";
+      pBtn.onclick = async () => {
+        try {
+          const b64 = await window.openCameraScanner("Sarin?ny colis", "environment", true);
+          if (pf.elements.photo) pf.elements.photo.value = b64;
+          const st = document.getElementById("dmParcelCamStatus");
+          const pv = document.getElementById("dmParcelCamPrev");
+          if (st) st.textContent = "Voaray ny sary";
+          if (pv) { pv.src = b64; pv.style.display = "block"; }
+        } catch (_) {}
+      };
+    }
+
+    document.querySelectorAll('input[type="file"]').forEach(el => {
+      if (el.dataset.dmReplacedV4) return;
+      el.dataset.dmReplacedV4 = "1";
+      const fname = el.name || ("cam_" + Math.random().toString(36).slice(2,6));
+      const lbl = (el.parentElement && el.parentElement.querySelector("label") && el.parentElement.querySelector("label").textContent) || "Sary";
+      const isFront = /selfie/i.test(fname + " " + lbl);
+      const isScan = /carte|permis|cin|id|autorisation|colis|parcel/i.test(fname + " " + lbl);
+
+      const hid = document.createElement("input");
+      hid.type = "hidden";
+      hid.name = fname;
+      if (el.required) hid.required = true;
+
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn small secondary";
+      btn.textContent = isScan ? "Scan Camera" : "Camera";
+      const st = document.createElement("span");
+      st.className = "muted";
+      st.textContent = "Tsy mbola nalaina";
+      const img = document.createElement("img");
+      img.style.cssText = "display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;";
+
+      btn.onclick = async () => {
+        try {
+          const b64 = await window.openCameraScanner(lbl, isFront ? "user" : "environment", isScan);
+          hid.value = b64;
+          st.textContent = "Voaray ny sary";
+          img.src = b64;
+          img.style.display = "block";
+        } catch (_) {}
+      };
+
+      wrap.append(btn, st);
+      el.replaceWith(hid);
+      hid.after(wrap, img);
+    });
+  }, 300);
+})();

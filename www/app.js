@@ -44,7 +44,13 @@ function getDrafts(){try{return JSON.parse(localStorage.getItem(DRAFT_KEY))||[]}
 function setDrafts(list){localStorage.setItem(DRAFT_KEY,JSON.stringify(list.slice(0,25)))}
 function saveDraft(kind,payload,label){let list=getDrafts();list.unshift({id:'DR-'+Date.now(),kind,label,payload,savedAt:new Date().toISOString()});setDrafts(list)}
 function draftCount(){return getDrafts().length}
-async function apiReq(url,method='GET',data){try{let r=await fetch(url,{method,credentials:'same-origin',headers:data?{'Content-Type':'application/json'}:undefined,body:data?JSON.stringify(data):undefined});let x=await r.json().catch(()=>({error:'Tsy nahazo valiny avy amin’ny server.'}));offline=false;if(!r.ok)throw new Error(x.error||'Nisy olana tamin’ny fifandraisana.');return x}catch(e){if(!navigator.onLine||e.name==='TypeError')offline=true;throw e}}
+const DIAMORA_REMOTE_URL = "https://diamora-serveur.onrender.com";
+async function apiReq(url,method='GET',data){
+  const isRel = typeof url === "string" && url.startsWith("/");
+  const targetUrl = isRel && (location.protocol === "capacitor:" || location.hostname === "localhost" || location.hostname === "127.0.0.1" || !location.hostname.includes("onrender.com"))
+    ? DIAMORA_REMOTE_URL + url
+    : url;
+  const credMode = (typeof targetUrl === "string" && targetUrl.startsWith("http")) ? "include" : "same-origin";try{let r=await fetch(targetUrl,{method,credentials:credMode,headers:data?{'Content-Type':'application/json'}:undefined,body:data?JSON.stringify(data):undefined});let x=await r.json().catch(()=>({error:'Tsy nahazo valiny avy amin’ny server.'}));offline=false;if(!r.ok)throw new Error(x.error||'Nisy olana tamin’ny fifandraisana.');return x}catch(e){if(!navigator.onLine||e.name==='TypeError')offline=true;throw e}}
 async function syncRemote(){if(!db.user||!db.user.remote)return;let [t,p,c,m]=await Promise.all([apiReq('/api/trips'),apiReq('/api/parcels'),apiReq('/api/public-config'),apiReq('/api/me')]);db.trips=t.trips||[];db.parcels=p.parcels||[];db.settings=c;db.user={...m.user,remote:true};save()}
 async function enterRemote(result){db.user={...result.user,remote:true};await syncRemote();save();page='home';render()}
 function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -124,7 +130,7 @@ function action(a){if(a==='logout'){let remote=db.user&&db.user.remote;if(remote
 async function doLogin(){let p=$('#phone').value,pass=$('#password').value;try{let x=await apiReq('/api/login','POST',{phone:p,pass});await enterRemote(x)}catch(e){let a=db.accounts.find(x=>normPhone(x.phone)===normPhone(p)&&x.pass===pass);if(a){db.user=a;save();render()}else toast(e.message||'Tsy hita ny kaonty. Andramo ny demo.')}}
 function modal(title,content,button,fn){let d=$('#modal');d.innerHTML='<div class="modalhead"><b>'+title+'</b><button class="close" data-close>×</button></div><div class="modalbody">'+content+'</div><div class="modalfoot"><button class="btn outline" data-close>Hiverina</button><button class="btn" id="modalok">'+button+'</button></div>';if(!d.open)d.showModal();Array.from(d.querySelectorAll('[data-close]')).forEach(x=>x.onclick=()=>d.close());$('#modalok').onclick=async()=>{let form=d.querySelector('form');if(form&&!form.reportValidity())return;let b=$('#modalok');b.disabled=true;try{await fn(d)}finally{if(d.open)b.disabled=false}}}
 function imageData(file){return new Promise((resolve,reject)=>{let img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{let scale=Math.min(1,1000/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale);c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);resolve(c.toDataURL('image/jpeg',.68))};img.onerror=reject;img.src=url})}
-function register(){let html='<form id="rf"><div class="field"><label>Anjara asa</label><select name="role" id="regrole" required><option value="" selected disabled>Safidio ny anjara asa</option><option value="guichet">Guichetier</option><option value="driver">Chauffeur taxi-brousse</option><option value="parcelDriver">Chauffeur colis</option><option value="passenger">Mpandeha</option></select></div><div id="regfields" class="formgrid" style="margin-top:12px"></div><div class="notice" id="regnotice">Safidio aloha ny anjara asa.</div></form>';modal('Mamorona kaonty',html,'Misoratra anarana',async d=>{let form=$('#rf'),a=Object.fromEntries(new FormData(form));for(let k of ['idFront','idBack','coopAuthorization','driverLicense','vehiclePhoto','selfie']){let el=form.elements[k];if(el&&el.files&&el.files[0])a[k]=await imageData(el.files[0])}try{let x=await apiReq('/api/register','POST',a);if(x.pending){d.close();toast(x.message);return}await enterRemote(x);d.close();toast('Vita ny kaonty.')}catch(e){toast(e.message)}});let roleField=$('#regrole'),container=$('#regfields'),notice=$('#regnotice');function renderFields(){let r=roleField.value;if(!r){container.innerHTML='';notice.textContent='Safidio aloha ny anjara asa.';return}let base='<div class="field wide"><label>Anarana sy fanampin’anarana</label><input name="name" required></div><div class="field"><label>Laharana finday</label><input name="phone" type="tel" inputmode="tel" required></div><div class="field"><label>Mot de passe (8 farafahakeliny)</label><input name="pass" type="password" minlength="8" required></div>';let img=(n,l)=>'<div class="field"><label>'+l+'</label><input name="'+n+'" type="file" accept="image/*" capture="environment" required></div>';if(r==='passenger'){container.innerHTML=base;notice.textContent='Maimaim-poana ny kaonty mpandeha.';return}if(r==='guichet'){container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Toerana iasany</label><input name="workplace" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('coopAuthorization','Taratasy fahazoan-dalana avy amin’ny koperativa')+img('selfie','Selfie mazava');notice.textContent='Ny Admin no manamarina ny kaonty guichetier alohan’ny hampiasana azy.';return}container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Laharan’ny fiara</label><input name="vehicle" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('driverLicense','Permis de conduire')+img('vehiclePhoto','Sarin’ny fiara')+img('selfie','Selfie mazava');notice.textContent='Miandry fankatoavan’ny Admin ny kaonty chauffeur alohan’ny hidirana.'}roleField.onchange=renderFields;renderFields()}
+function register(){let html='<form id="rf"><div class="field"><label>Anjara asa</label><select name="role" id="regrole" required><option value="" selected disabled>Safidio ny anjara asa</option><option value="guichet">Guichetier</option><option value="driver">Chauffeur taxi-brousse</option><option value="parcelDriver">Chauffeur colis</option><option value="passenger">Mpandeha</option><option value="owner">Tompona fiara</option></select></div><div id="regfields" class="formgrid" style="margin-top:12px"></div><div class="notice" id="regnotice">Safidio aloha ny anjara asa.</div></form>';modal('Mamorona kaonty',html,'Misoratra anarana',async d=>{let form=$('#rf'),a=Object.fromEntries(new FormData(form));for(let k of ['idFront','idBack','coopAuthorization','driverLicense','carteGrise','vehiclePhoto','selfie']){let hiddenEl=form.elements[k];if(hiddenEl&&hiddenEl.value&&hiddenEl.value.startsWith('data:image/'))a[k]=hiddenEl.value;else if(hiddenEl&&hiddenEl.required)return toast('Ampiasao ny Camera / Scan Camera haka sary aloha.')}try{let x=await apiReq('/api/register','POST',a);if(x.pending){d.close();toast(x.message);return}await enterRemote(x);d.close();toast('Vita ny kaonty.')}catch(e){toast(e.message)}});let roleField=$('#regrole'),container=$('#regfields'),notice=$('#regnotice');function renderFields(){let r=roleField.value;if(!r){container.innerHTML='';notice.textContent='Safidio aloha ny anjara asa.';return}let base='<div class="field wide"><label>Anarana sy fanampin’anarana</label><input name="name" required></div><div class="field"><label>Laharana finday</label><input name="phone" type="tel" inputmode="tel" required></div><div class="field"><label>Mot de passe (8 farafahakeliny)</label><input name="pass" type="password" minlength="8" required></div>';let img=(n,l,mode,isScan)=>'<div class="field"><label>'+l+'</label><input type="hidden" name="'+n+'" required><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;"><button type="button" class="btn small secondary" data-cam-field="'+n+'" data-cam-label="'+esc(l)+'" data-cam-facing="'+(mode||'environment')+'" data-cam-scan="'+(isScan?'1':'0')+'">'+(isScan?'Scan Camera':'Sokafy Camera')+'</button><span class="muted" id="cam_status_'+n+'">Tsy mbola nalaina</span></div><img id="cam_prev_'+n+'" alt="" style="display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;"></div>';if(r==='passenger'){container.innerHTML=base;notice.textContent='Maimaim-poana ny kaonty mpandeha.';return}if(r==='guichet'){container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Toerana iasany</label><input name="workplace" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('coopAuthorization','Taratasy fahazoan-dalana avy amin’ny koperativa')+img('selfie','Selfie mazava');notice.textContent='Ny Admin no manamarina ny kaonty guichetier alohan’ny hampiasana azy.';return}container.innerHTML=base+'<div class="field"><label>Koperativa misy azy</label><input name="coop" required></div><div class="field"><label>Laharan’ny fiara</label><input name="vehicle" required></div>'+img('idFront','Karapanondro recto')+img('idBack','Karapanondro verso')+img('driverLicense','Permis de conduire')+img('vehiclePhoto','Sarin’ny fiara')+img('selfie','Selfie mazava');notice.textContent='Miandry fankatoavan’ny Admin ny kaonty chauffeur alohan’ny hidirana.'}function bindCamButtons(){$('[data-cam-field]').forEach(btn=>{btn.onclick=async()=>{try{const b64=await openCameraScanner(btn.dataset.camLabel,btn.dataset.camFacing,btn.dataset.camScan==='1');const f=form.elements[btn.dataset.camField];if(f)f.value=b64;const st=document.getElementById('cam_status_'+btn.dataset.camField);if(st)st.textContent='Voaray ny sary';const pv=document.getElementById('cam_prev_'+btn.dataset.camField);if(pv){pv.src=b64;pv.style.display='block';}}catch(_){}}})}const origRenderFields=renderFields;renderFields=function(){origRenderFields();bindCamButtons();};roleField.onchange=renderFields;renderFields()}
 const DEFAULT_MG_PLACES = [
   "Antananarivo Renivohitra","Antananarivo Atsimondrano","Antananarivo Avaradrano","Ambohidratrimo","Andramasina","Anjozorobe","Ankazobe","Manjakandriana",
   "Antsirabe I","Antsirabe II","Ambatolampy","Antanifotsy","Betafo","Faratsiho","Mandoto",
@@ -1010,37 +1016,7 @@ document.addEventListener("click", function (ev) {
     renderDedicatedOwnerInterface();
   }
 
-  function injectDemoOwnerButton() {
-    if (document.getElementById("dm-demo-owner-btn")) return;
-
-    const candidates = Array.from(document.querySelectorAll("button, div, section, p, span"));
-    const anchor = candidates.find((el) => {
-      if (!el || el.children.length > 8) return false;
-      const txt = (el.textContent || "").toLowerCase();
-      return (
-        (txt.includes("chauffeur") || txt.includes("admin") || txt.includes("mpandeha")) &&
-        (txt.includes("demo") || el.closest("[id*='demo'], [class*='demo'], [id*='login'], [class*='login']"))
-      );
-    });
-
-    const parent =
-      (anchor && (anchor.closest("[id*='demo'], [class*='demo']") || anchor.parentElement)) ||
-      null;
-    if (!parent) return;
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "dm-demo-owner-btn";
-    btn.textContent = "Tompona fiara (1234 TBA)";
-    btn.style.cssText =
-      "margin:6px 4px;padding:8px 12px;border-radius:8px;border:1px solid #0f5132;background:#ecfdf5;color:#065f46;font-weight:700;cursor:pointer;";
-    btn.addEventListener("click", function (ev) {
-      ev.preventDefault();
-      ev.stopPropagation();
-      setActiveUser(Object.assign({}, DEMO_OWNER));
-    });
-    parent.appendChild(btn);
-  }
+  function injectDemoOwnerButton(){}
 
   function computeOwnerData(ownerAcc, d) {
     const plates = new Set(
@@ -1341,4 +1317,784 @@ document.addEventListener("click", function (ev) {
   } else {
     replaceBottomBarMojibake();
   }
+})();
+
+/* DIAMORA_CAMERA_SCAN_REGISTER */
+function openCameraScanner(label, facingMode, isScanDoc){
+  return new Promise((resolve, reject)=>{
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+      toast("Tsy zakain?ity fitaovana ity ny fakan-tsary mivantana.");
+      return reject(new Error("Camera unavailable"));
+    }
+    const wrap=document.createElement("div");
+    wrap.id="dm-cam-scanner";
+    wrap.style.cssText="position:fixed;inset:0;z-index:99999;background:#0b1220;color:#fff;display:flex;flex-direction:column;justify-content:space-between;padding:14px;";
+    const scanFrame=isScanDoc
+      ? '<div style="position:absolute;inset:12%;border:2px dashed #38bdf8;border-radius:12px;pointer-events:none;box-shadow:0 0 0 9999px rgba(2,6,23,0.42);"></div>'
+      : '<div style="position:absolute;inset:10% 18%;border:2px solid rgba(255,255,255,0.75);border-radius:999px;pointer-events:none;box-shadow:0 0 0 9999px rgba(2,6,23,0.35);"></div>';
+    wrap.innerHTML=
+      '<div style="display:flex;justify-content:space-between;align-items:center;">'+
+        '<b>'+(isScanDoc?'Scan Camera ? ':'Camera ? ')+esc(label)+'</b>'+
+        '<button type="button" id="dmCamCancel" style="padding:6px 12px;border-radius:8px;border:0;background:#ef4444;color:#fff;font-weight:700;">Akatona</button>'+
+      '</div>'+
+      '<div style="position:relative;flex:1;margin:12px 0;border-radius:14px;overflow:hidden;background:#000;display:flex;align-items:center;justify-content:center;">'+
+        '<video id="dmCamVideo" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>'+
+        scanFrame+
+      '</div>'+
+      '<div style="display:flex;justify-content:center;gap:12px;">'+
+        '<button type="button" id="dmCamSnap" style="padding:12px 22px;border-radius:999px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:15px;">'+(isScanDoc?'Alao ny Scan':'Raiso ny sary')+'</button>'+
+      '</div>';
+    document.body.appendChild(wrap);
+    let stream=null;
+    const cleanup=()=>{
+      if(stream){stream.getTracks().forEach(t=>{try{t.stop()}catch(_){}})}
+      if(wrap.parentNode)wrap.parentNode.removeChild(wrap);
+    };
+    document.getElementById("dmCamCancel").onclick=()=>{cleanup();reject(new Error("Cancelled"));};
+    navigator.mediaDevices.getUserMedia({
+      video:{facingMode:{ideal:facingMode||"environment"}},
+      audio:false
+    }).then(s=>{
+      stream=s;
+      const vid=document.getElementById("dmCamVideo");
+      vid.srcObject=s;
+      document.getElementById("dmCamSnap").onclick=()=>{
+        const vw=vid.videoWidth||1280, vh=vid.videoHeight||720;
+        const scale=Math.min(1,1000/Math.max(vw,vh));
+        const c=document.createElement("canvas");
+        c.width=Math.round(vw*scale);
+        c.height=Math.round(vh*scale);
+        c.getContext("2d").drawImage(vid,0,0,c.width,c.height);
+        const dataUrl=c.toDataURL("image/jpeg",0.72);
+        cleanup();
+        resolve(dataUrl);
+      };
+    }).catch(err=>{
+      cleanup();
+      toast("Tsy nahazo alalana hampiasa fakan-tsary ("+(err&&err.message?err.message:"Camera")+").");
+      reject(err);
+    });
+  });
+}
+
+/* DIAMORA_PROD_SPRINTER_BRANDING_V1 */
+(function(){
+  if (window.__dmProdSprinterV1) return;
+  window.__dmProdSprinterV1 = true;
+
+  const SPRINTER_LOGO_SVG =
+    '<svg viewBox="0 0 120 56" width="54" height="28" fill="none" xmlns="http://www.w3.org/2000/svg" aria-label="Sprinter DiaMora">' +
+      '<rect x="6" y="10" width="92" height="32" rx="7" fill="#0f766e"/>' +
+      '<path d="M98 16h10l6 11v15H98V16z" fill="#115e59"/>' +
+      '<rect x="14" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="34" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="54" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<rect x="74" y="15" width="16" height="11" rx="2" fill="#e0f2fe"/>' +
+      '<path d="M100 18h6l4 8h-10v-8z" fill="#bae6fd"/>' +
+      '<rect x="6" y="30" width="108" height="4" fill="#f59e0b"/>' +
+      '<circle cx="28" cy="44" r="7" fill="#0f172a"/><circle cx="28" cy="44" r="3" fill="#cbd5e1"/>' +
+      '<circle cx="92" cy="44" r="7" fill="#0f172a"/><circle cx="92" cy="44" r="3" fill="#cbd5e1"/>' +
+    '</svg>';
+
+  function hideDemoButtons(){
+    document.querySelectorAll("button, a").forEach(el=>{
+      const t = (el.textContent || "").trim().toLowerCase();
+      if (t.includes("demo") || el.id === "dm-demo-owner-btn") {
+        el.style.display = "none";
+      }
+    });
+  }
+
+  function applySprinterBranding(){
+    hideDemoButtons();
+    // Soloina ny logo sy teny faneva eo amin'ny lohany / fidirana
+    document.querySelectorAll(".brand, .logo, header h1, .login-title").forEach(el=>{
+      if (!el.dataset.dmSprinterApplied) {
+        el.dataset.dmSprinterApplied = "1";
+        el.innerHTML =
+          '<span style="display:inline-flex;align-items:center;gap:10px;vertical-align:middle;">' +
+            SPRINTER_LOGO_SVG +
+            '<span><strong style="display:block;line-height:1.1;">DiaMora</strong>' +
+            '<small style="font-size:12px;font-weight:600;color:#0f766e;">Fitaterana mirindra ny dia mora</small></span>' +
+          '</span>';
+      }
+    });
+    document.querySelectorAll(".subtitle, .tagline, .brand-sub").forEach(el=>{
+      el.textContent = "Fitaterana mirindra ny dia mora";
+    });
+  }
+
+  function showSprinterSplash(){
+    if (document.getElementById("dm-sprinter-splash")) return;
+    const style = document.createElement("style");
+    style.textContent =
+      "@keyframes dmDriveSprinter{0%{transform:translateX(-115%);}45%{transform:translateX(0%);}75%{transform:translateX(0%);}100%{transform:translateX(120%);}}" +
+      "@keyframes dmWheelSpin{0%{transform:translateY(0);}50%{transform:translateY(-1.5px);}100%{transform:translateY(0);}}" +
+      "@keyframes dmPassWave{0%,100%{transform:translateY(0);}50%{transform:translateY(-3px);}}";
+    document.head.appendChild(style);
+
+    const splash = document.createElement("div");
+    splash.id = "dm-sprinter-splash";
+    splash.style.cssText = "position:fixed;inset:0;z-index:999999;background:linear-gradient(160deg,#064e3b 0%,#0f766e 55%,#0284c7 100%);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;overflow:hidden;transition:opacity 0.45s ease;";
+    splash.innerHTML =
+      '<div style="width:100%;max-width:360px;overflow:hidden;padding:12px 0;">' +
+        '<div style="animation:dmDriveSprinter 2.4s cubic-bezier(.22,.8,.36,1) forwards;">' +
+          '<svg viewBox="0 0 260 110" width="100%" height="110" fill="none" xmlns="http://www.w3.org/2000/svg" style="animation:dmWheelSpin 0.35s infinite;">' +
+            '<!-- Sprinter Body -->' +
+            '<rect x="14" y="20" width="184" height="62" rx="12" fill="#ffffff"/>' +
+            '<path d="M198 30h24l16 22v30h-40V30z" fill="#f1f5f9"/>' +
+            '<!-- Varavarankely + Mpandeha ao anatiny -->' +
+            '<rect x="26" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="43" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s infinite;"/>' +
+            '<path d="M35 51c1.5-5 14.5-5 16 0" fill="#0284c7"/>' +
+            '<rect x="68" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="85" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s 0.15s infinite;"/>' +
+            '<path d="M77 51c1.5-5 14.5-5 16 0" fill="#f59e0b"/>' +
+            '<rect x="110" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="127" cy="38" r="4.5" fill="#0f172a" style="animation:dmPassWave 0.7s 0.3s infinite;"/>' +
+            '<path d="M119 51c1.5-5 14.5-5 16 0" fill="#10b981"/>' +
+            '<rect x="152" y="29" width="34" height="22" rx="4" fill="#bae6fd"/>' +
+            '<circle cx="169" cy="38" r="4.5" fill="#0f172a"/>' +
+            '<path d="M161 51c1.5-5 14.5-5 16 0" fill="#6366f1"/>' +
+            '<!-- Chauffeur eo aloha -->' +
+            '<path d="M203 34h16l11 16h-27V34z" fill="#7dd3fc"/>' +
+            '<circle cx="212" cy="43" r="4.2" fill="#0f172a"/>' +
+            '<!-- Tsipika haingo -->' +
+            '<rect x="14" y="58" width="224" height="7" fill="#f59e0b"/>' +
+            '<!-- Kodiarana -->' +
+            '<circle cx="62" cy="84" r="14" fill="#0f172a"/><circle cx="62" cy="84" r="6" fill="#cbd5e1"/>' +
+            '<circle cx="192" cy="84" r="14" fill="#0f172a"/><circle cx="192" cy="84" r="6" fill="#cbd5e1"/>' +
+          '</svg>' +
+        '</div>' +
+      '</div>' +
+      '<div style="height:3px;width:240px;background:rgba(255,255,255,0.35);border-radius:99px;margin-bottom:14px;"></div>' +
+      '<div style="font-size:24px;font-weight:900;letter-spacing:0.5px;">DiaMora</div>' +
+      '<div style="font-size:15px;font-weight:600;color:#fef3c7;margin-top:4px;text-align:center;">Fitaterana mirindra ny dia mora</div>';
+
+    document.body.appendChild(splash);
+    setTimeout(()=>{
+      splash.style.opacity = "0";
+      setTimeout(()=>{ if(splash.parentNode) splash.parentNode.removeChild(splash); }, 450);
+    }, 2200);
+  }
+
+  document.addEventListener("DOMContentLoaded", ()=>{
+    showSprinterSplash();
+    applySprinterBranding();
+  });
+  window.addEventListener("load", applySprinterBranding);
+  setInterval(applySprinterBranding, 1200);
+})();
+
+/* DIAMORA_VERSION_CHECK_V1 */
+(function(){
+  if (window.__dmVerCheckV1) return;
+  window.__dmVerCheckV1 = true;
+  const CURRENT_APP_VERSION = "1.0.1";
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+
+  function parseVer(v){
+    return String(v || "0.0.0").split(".").map(n => parseInt(n, 10) || 0);
+  }
+  function isNewerVersion(remote, local){
+    const a = parseVer(remote), b = parseVer(local);
+    for (let i = 0; i < Math.max(a.length, b.length); i++) {
+      const x = a[i] || 0, y = b[i] || 0;
+      if (x > y) return true;
+      if (x < y) return false;
+    }
+    return false;
+  }
+
+  async function checkAppUpdate(){
+    try {
+      const res = await fetch(API_BASE + "/api/app-version", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.latestVersion && isNewerVersion(data.latestVersion, CURRENT_APP_VERSION)) {
+        if (document.getElementById("dm-update-banner")) return;
+        const bar = document.createElement("div");
+        bar.id = "dm-update-banner";
+        bar.style.cssText = "position:fixed;left:12px;right:12px;bottom:14px;z-index:99998;background:#0f172a;color:#fff;padding:12px 14px;border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px;";
+        const linkHtml = data.apkUrl
+          ? '<a href="' + String(data.apkUrl).replace(/"/g, "&quot;") + '" target="_blank" rel="noopener" style="padding:7px 12px;border-radius:8px;background:#16a34a;color:#fff;font-weight:700;text-decoration:none;white-space:nowrap;">Haka v' + String(data.latestVersion).replace(/</g, "&lt;") + '</a>'
+          : '<span style="padding:5px 10px;border-radius:8px;background:#0284c7;font-weight:700;white-space:nowrap;">v' + String(data.latestVersion).replace(/</g, "&lt;") + '</span>';
+        bar.innerHTML =
+          '<div><b>Mise ? jour (v' + String(data.latestVersion).replace(/</g, "&lt;") + ')</b><div style="color:#cbd5e1;font-size:12px;">' + String(data.message || "Misy fanavaozana vaovao.").replace(/</g, "&lt;") + '</div></div>' +
+          '<div style="display:flex;align-items:center;gap:6px;">' + linkHtml + '<button type="button" id="dmCloseUpd" style="background:transparent;color:#94a3b8;border:0;font-size:16px;cursor:pointer;">?</button></div>';
+        document.body.appendChild(bar);
+        document.getElementById("dmCloseUpd").onclick = () => bar.remove();
+      }
+    } catch (_) {}
+  }
+
+  window.addEventListener("load", () => setTimeout(checkAppUpdate, 2600));
+})();
+
+/* DIAMORA_SETTINGS_ABOUT_OWNER_SYNC_V1 */
+(function(){
+  if (window.__dmSettingsAboutOwnerV1) return;
+  window.__dmSettingsAboutOwnerV1 = true;
+
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+  const I18N = {
+    mg: {
+      settings: "Param?tres",
+      about: "? propos",
+      langLabel: "Fiteny / Langue",
+      themeLabel: "Endrika / Th?me",
+      themeLight: "Mazava (Clair)",
+      themeDark: "Maizina (Sombre)",
+      themeAuto: "Auto (Rafitra)",
+      saveClose: "Tehirizo sy akatona",
+      close: "Akatona",
+      slogan: "Fitaterana mirindra ny dia mora",
+      devTitle: "Mpamorona (D?veloppeur)",
+      companyTitle: "Orinasa (Soci?t?)",
+      emailTitle: "Mailaka (Email)",
+      phoneTitle: "Finday (T?l?phone)",
+      onlineSynced: "Mifandray mivantana (Online)",
+      syncNow: "Havaozy izao"
+    },
+    fr: {
+      settings: "Param?tres",
+      about: "? propos",
+      langLabel: "Langue / Fiteny",
+      themeLabel: "Th?me / Endrika",
+      themeLight: "Clair (Mazava)",
+      themeDark: "Sombre (Maizina)",
+      themeAuto: "Auto (Syst?me)",
+      saveClose: "Enregistrer et fermer",
+      close: "Fermer",
+      slogan: "Fitaterana mirindra ny dia mora",
+      devTitle: "D?veloppeur",
+      companyTitle: "Soci?t?",
+      emailTitle: "Email",
+      phoneTitle: "T?l?phone",
+      onlineSynced: "Synchronis? en ligne (Online)",
+      syncNow: "Actualiser"
+    }
+  };
+
+  function getLang(){ return localStorage.getItem("dm_lang") || "mg"; }
+  function getTheme(){ return localStorage.getItem("dm_theme") || "light"; }
+  function t(k){ const l = getLang(); return (I18N[l] && I18N[l][k]) || I18N.mg[k] || k; }
+
+  function applyThemeAndLang(){
+    const theme = getTheme();
+    const isDark = theme === "dark" || (theme === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.dmTheme = isDark ? "dark" : "light";
+    document.documentElement.lang = getLang();
+
+    let st = document.getElementById("dm-theme-style");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "dm-theme-style";
+      document.head.appendChild(st);
+    }
+    st.textContent = isDark
+      ? "body{background:#0f172a !important;color:#f1f5f9 !important;} .card,.panel,.box,dialog,.modal-content,form{background:#1e293b !important;color:#f1f5f9 !important;border-color:#334155 !important;} input,select,textarea{background:#0f172a !important;color:#f8fafc !important;border-color:#475569 !important;} .muted,small{color:#94a3b8 !important;}"
+      : "";
+
+    const lang = getLang();
+    const dict = lang === "fr"
+      ? {
+          "Misoratra anarana": "S'inscrire",
+          "Mamorona kaonty": "Cr?er un compte",
+          "Hiditra": "Se connecter",
+          "Hivoaka": "D?connexion",
+          "Dia": "Trajets",
+          "Colis": "Colis",
+          "Mpitan-tsoratra": "Guichet",
+          "Kaonty": "Compte"
+        }
+      : {
+          "S'inscrire": "Misoratra anarana",
+          "Cr?er un compte": "Mamorona kaonty",
+          "Se connecter": "Hiditra",
+          "D?connexion": "Hivoaka",
+          "Trajets": "Dia",
+          "Compte": "Kaonty"
+        };
+
+    document.querySelectorAll("button, a, h1, h2, h3, label").forEach(el => {
+      if (el.children.length === 0) {
+        const txt = (el.textContent || "").trim();
+        if (dict[txt]) el.textContent = dict[txt];
+      }
+    });
+  }
+
+  function openSettingsModal(){
+    const old = document.getElementById("dm-settings-modal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "dm-settings-modal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(2,6,23,.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:400px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.3);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
+          '<strong style="font-size:17px;">?? ' + t("settings") + '</strong>' +
+          '<button type="button" id="dmSetX" style="border:0;background:transparent;font-size:18px;cursor:pointer;">?</button>' +
+        '</div>' +
+        '<div style="margin-bottom:12px;">' +
+          '<label style="display:block;font-weight:700;margin-bottom:6px;">' + t("langLabel") + '</label>' +
+          '<select id="dmSelLang" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;">' +
+            '<option value="mg"' + (getLang()==="mg"?" selected":"") + '>Malagasy</option>' +
+            '<option value="fr"' + (getLang()==="fr"?" selected":"") + '>Fran?ais</option>' +
+          '</select>' +
+        '</div>' +
+        '<div style="margin-bottom:16px;">' +
+          '<label style="display:block;font-weight:700;margin-bottom:6px;">' + t("themeLabel") + '</label>' +
+          '<select id="dmSelTheme" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;">' +
+            '<option value="light"' + (getTheme()==="light"?" selected":"") + '>' + t("themeLight") + '</option>' +
+            '<option value="dark"' + (getTheme()==="dark"?" selected":"") + '>' + t("themeDark") + '</option>' +
+            '<option value="auto"' + (getTheme()==="auto"?" selected":"") + '>' + t("themeAuto") + '</option>' +
+          '</select>' +
+        '</div>' +
+        '<button type="button" id="dmSaveSet" style="width:100%;padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;">' + t("saveClose") + '</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById("dmSetX").onclick = () => wrap.remove();
+    document.getElementById("dmSaveSet").onclick = () => {
+      localStorage.setItem("dm_lang", document.getElementById("dmSelLang").value);
+      localStorage.setItem("dm_theme", document.getElementById("dmSelTheme").value);
+      applyThemeAndLang();
+      injectTopUtilityBar();
+      wrap.remove();
+    };
+  }
+
+  function openAboutModal(){
+    const old = document.getElementById("dm-about-modal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "dm-about-modal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(2,6,23,.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:420px;background:#fff;color:#0f172a;border-radius:16px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,.3);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<strong style="font-size:18px;color:#0f766e;">?? ' + t("about") + ' ? DiaMora</strong>' +
+          '<button type="button" id="dmAbtX" style="border:0;background:transparent;font-size:18px;cursor:pointer;">?</button>' +
+        '</div>' +
+        '<div style="font-size:13px;color:#0284c7;font-weight:700;margin-bottom:14px;">' + t("slogan") + '</div>' +
+        '<div style="display:grid;gap:10px;font-size:14px;background:#f8fafc;padding:14px;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("devTitle") + '</span><strong>NJARAHARIMANANA Ars?ne</strong></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("companyTitle") + '</span><strong>Soci?t? Anonyme AMS</strong></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("emailTitle") + '</span><a href="mailto:ams-mg@hotmail.com" style="color:#0f766e;font-weight:700;text-decoration:none;">ams-mg@hotmail.com</a></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("phoneTitle") + '</span><a href="tel:+261348048736" style="color:#0f766e;font-weight:700;text-decoration:none;">+261 34 80 487 36</a></div>' +
+        '</div>' +
+        '<button type="button" id="dmCloseAbt" style="margin-top:16px;width:100%;padding:10px;border:0;border-radius:10px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">' + t("close") + '</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById("dmAbtX").onclick = () => wrap.remove();
+    document.getElementById("dmCloseAbt").onclick = () => wrap.remove();
+  }
+
+  function injectTopUtilityBar(){
+    let bar = document.getElementById("dm-utility-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "dm-utility-bar";
+      bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;padding:8px 12px;background:rgba(15,118,110,0.08);border-bottom:1px solid rgba(15,118,110,0.18);";
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    bar.innerHTML =
+      '<button type="button" id="dmOpenSetBtn" style="padding:6px 11px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;font-weight:700;font-size:12px;cursor:pointer;">?? ' + t("settings") + '</button>' +
+      '<button type="button" id="dmOpenAbtBtn" style="padding:6px 11px;border-radius:8px;border:1px solid #0284c7;background:#fff;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;">?? ' + t("about") + '</button>';
+    document.getElementById("dmOpenSetBtn").onclick = openSettingsModal;
+    document.getElementById("dmOpenAbtBtn").onclick = openAboutModal;
+  }
+
+  // Fifandraisana mivantana Online ho an'ny Tompona fiara amin'ny alalan'ny laharan-fiara
+  async function syncOwnerOnlineByPlate(){
+    try {
+      const store = window.db || JSON.parse(localStorage.getItem("diamora_db") || "null");
+      const u = store && store.user;
+      if (!u || (u.role !== "owner" && u.role !== "tompona fiara" && u.role !== "tompona_fiara")) return;
+      const res = await fetch(API_BASE + "/api/owner/dashboard", { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && store) {
+        store.trips = Array.isArray(data.trips) ? data.trips : (store.trips || []);
+        store.parcels = Array.isArray(data.parcels) ? data.parcels : (store.parcels || []);
+        store.ownerDrivers = Array.isArray(data.drivers) ? data.drivers : [];
+        if (store.user) {
+          store.user.approved = data.approved;
+          store.user.approvedByAdmin = data.approvedByAdmin;
+          if (data.plates && data.plates.length) store.user.plates = data.plates;
+        }
+        try { localStorage.setItem("diamora_db", JSON.stringify(store)); } catch(_) {}
+        if (typeof window.renderDedicatedOwnerInterface === "function") {
+          window.renderDedicatedOwnerInterface();
+        }
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    applyThemeAndLang();
+    injectTopUtilityBar();
+    syncOwnerOnlineByPlate();
+  });
+  window.addEventListener("load", () => {
+    applyThemeAndLang();
+    injectTopUtilityBar();
+    syncOwnerOnlineByPlate();
+  });
+  setInterval(syncOwnerOnlineByPlate, 12000);
+})();
+
+/* DIAMORA_FULL_POLISH_V2 */
+(function(){
+  if (window.__dmFullPolishV2) return;
+  window.__dmFullPolishV2 = true;
+
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+  function normPlate(v){ return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+
+  // 1. Esory ny soratra "En ligne" ary esory ny scroll bar eo amin'ny fiandohana irery ihany
+  function cleanUiAndSplash(){
+    const splash = document.getElementById("dm-sprinter-splash");
+    if (splash) {
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      setTimeout(() => {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+      }, 2500);
+    }
+    document.querySelectorAll("span, div, small, button, p").forEach(el => {
+      if (el.children.length === 0) {
+        const txt = (el.textContent || "").trim();
+        if (txt === "En ligne" || txt === "? En ligne" || txt === "En ligne ?") {
+          el.style.display = "none";
+        }
+      }
+    });
+
+    // Amboarina ny icon sy toerana ny Parametres sy A propos (tsy manentsina, madio)
+    const bar = document.getElementById("dm-utility-bar");
+    if (bar) {
+      bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:transparent;border-bottom:1px solid rgba(148,163,184,0.2);";
+      const sBtn = document.getElementById("dmOpenSetBtn");
+      const aBtn = document.getElementById("dmOpenAbtBtn");
+      if (sBtn) sBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Param?tres</span>';
+      if (aBtn) aBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>? propos</span>';
+    }
+  }
+
+  // 2. Camera avy hatrany ho an'ny saha sary rehetra (anisan'izany ny sarin'ny colis)
+  function upgradeAllImageInputsToCamera(){
+    document.querySelectorAll('input[type="file"][accept*="image"]').forEach(inp => {
+      if (inp.dataset.dmCamUpgraded) return;
+      inp.dataset.dmCamUpgraded = "1";
+      const fieldName = inp.name || ("photo_" + Math.random().toString(36).slice(2,7));
+      const labelEl = inp.parentElement && inp.parentElement.querySelector("label");
+      const labelText = (labelEl && labelEl.textContent) || "Sary";
+      const isFront = /selfie/i.test(fieldName + " " + labelText);
+      const isScan = /carte|permis|cin|id|autorisation|colis|parcel/i.test(fieldName + " " + labelText);
+
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = fieldName;
+      if (inp.required) hidden.required = true;
+
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn small secondary";
+      btn.textContent = isScan ? "Scan Camera" : "Camera";
+      const st = document.createElement("span");
+      st.className = "muted";
+      st.textContent = "Tsy mbola nalaina";
+      const prev = document.createElement("img");
+      prev.style.cssText = "display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;";
+
+      btn.onclick = async () => {
+        if (typeof window.openCameraScanner === "function") {
+          const b64 = await window.openCameraScanner(labelText, isFront ? "user" : "environment", isScan);
+          hidden.value = b64;
+          st.textContent = "Voaray ny sary";
+          prev.src = b64;
+          prev.style.display = "block";
+        }
+      };
+
+      row.appendChild(btn);
+      row.appendChild(st);
+      inp.replaceWith(hidden);
+      hidden.after(row, prev);
+    });
+
+    // Ampiana saha Findain'ny mpandray (receiverPhone) ao amin'ny formulaire colis (#pf) raha mbola tsy misy
+    const pf = document.getElementById("pf");
+    if (pf && !pf.elements.receiverPhone) {
+      const toField = pf.elements.to && pf.elements.to.closest(".field");
+      if (toField) {
+        const div = document.createElement("div");
+        div.className = "field";
+        div.innerHTML = '<label>Findain?ny mpandray</label><input name="receiverPhone" type="tel" inputmode="tel" placeholder="034 00 000 00" required>';
+        toField.after(div);
+      }
+    }
+  }
+
+  // 3. Mot de passe oubli? tena izy (manova mot de passe amin'ny serveur)
+  document.addEventListener("click", (e) => {
+    const trig = e.target.closest('[data-do="forgot"]');
+    if (!trig) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const old = document.getElementById("dm-forgot-modal");
+    if (old) old.remove();
+    const m = document.createElement("div");
+    m.id = "dm-forgot-modal";
+    m.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+    m.innerHTML =
+      '<div style="width:100%;max-width:390px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<b>Fanavaozana Mot de passe</b>' +
+          '<button type="button" id="dmFgClose" style="border:0;background:transparent;font-size:18px;">?</button>' +
+        '</div>' +
+        '<div style="display:grid;gap:10px;">' +
+          '<input id="dmFgPhone" type="tel" placeholder="Laharana finday (oh: 034...)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<input id="dmFgName" type="text" placeholder="Anarana feno ao amin?ny kaonty" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<input id="dmFgPass" type="password" placeholder="Mot de passe vaovao (8+ litera)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<button type="button" id="dmFgSubmit" style="padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;">Soloina ny mot de passe</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    document.getElementById("dmFgClose").onclick = () => m.remove();
+    document.getElementById("dmFgSubmit").onclick = async () => {
+      const phoneVal = document.getElementById("dmFgPhone").value.trim();
+      const nameVal = document.getElementById("dmFgName").value.trim();
+      const newPass = document.getElementById("dmFgPass").value;
+      try {
+        const res = await fetch(API_BASE + "/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phoneVal, name: nameVal, newPass })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error || "Tsy tontosa.");
+        toast(data.message || "Voasolo ny mot de passe.");
+        m.remove();
+      } catch (_) {
+        toast("Tsy misy fifandraisana amin?ny serveur.");
+      }
+    };
+  }, true);
+
+  // 4. Historique ny Dia efa vita (Guichet, Chauffeur, Tompona fiara) + fifandraisana 2424-AH
+  function renderTripHistoryCard(){
+    const store = window.db;
+    if (!store || !store.user) return;
+    const role = store.user.role;
+    if (!["guichet", "driver", "parcelDriver", "owner"].includes(role)) return;
+    if (document.getElementById("dm-completed-trips-history")) return;
+
+    const myPlateNorm = normPlate(store.user.vehicle || store.user.plate || "");
+    const allTrips = Array.isArray(store.trips) ? store.trips : [];
+    const doneTrips = allTrips.filter(t => {
+      const isDone = !!(t.versementDone || t.settled || t.status === "completed" || (t.date && t.date < new Date().toISOString().slice(0,10)));
+      if (!isDone) return false;
+      if (role === "guichet") return !store.user.coop || !t.coop || t.coop === store.user.coop;
+      if (role === "driver" || role === "parcelDriver") return !myPlateNorm || normPlate(t.vehicle) === myPlateNorm;
+      if (role === "owner") return !myPlateNorm || normPlate(t.vehicle) === myPlateNorm;
+      return false;
+    });
+
+    const mainEl = document.querySelector("main.main") || document.querySelector("main");
+    if (!mainEl) return;
+    const box = document.createElement("section");
+    box.id = "dm-completed-trips-history";
+    box.className = "card";
+    box.style.marginTop = "14px";
+    box.innerHTML =
+      '<h2 class="sectiontitle">Historique ny Dia efa vita (' + doneTrips.length + ')</h2>' +
+      (doneTrips.length
+        ? doneTrips.slice(0, 10).map(t =>
+            '<div class="trip" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.2);">' +
+              '<div><b>' + esc(t.from || "") + ' ? ' + esc(t.to || "") + '</b>' +
+              '<div class="muted">' + esc(t.date || "") + ' ? ' + esc(t.vehicle || "") + ' ? ' + esc(t.driver || "") + '</div></div>' +
+            '</div>'
+          ).join("")
+        : '<div class="empty">Tsy mbola misy dia efa vita voarakitra.</div>');
+    mainEl.appendChild(box);
+  }
+
+  setInterval(() => {
+    cleanUiAndSplash();
+    upgradeAllImageInputsToCamera();
+    renderTripHistoryCard();
+  }, 800);
+})();
+
+/* DIAMORA_CAMERA_FORCE_DIRECT_V4 */
+(function(){
+  if (window.__dmCamForceDirectV4) return;
+  window.__dmCamForceDirectV4 = true;
+
+  function triggerPermissionDialog(label, facingMode, retryFn){
+    const old = document.getElementById("dm-cam-auto-perm");
+    if (old) old.remove();
+    const box = document.createElement("div");
+    box.id = "dm-cam-auto-perm";
+    box.style.cssText = "position:fixed;inset:0;z-index:99999;background:rgba(2,6,23,.72);display:flex;align-items:center;justify-content:center;padding:16px;";
+    box.innerHTML =
+      '<div style="width:100%;max-width:380px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;box-shadow:0 18px 40px rgba(0,0,0,.35);">' +
+        '<div style="font-size:17px;font-weight:800;margin-bottom:8px;">Autorisation Camera</div>' +
+        '<p style="font-size:14px;color:#334155;line-height:1.45;margin:0 0 14px;">Alefaso ny <b>autorisation Camera</b> ho an?ny <b>' + esc(label || "Sary") + '</b> mba hakana sary mivantana eto.</p>' +
+        '<div style="display:flex;gap:8px;justify-content:flex-end;">' +
+          '<button type="button" id="dmPermCloseBtn" style="padding:10px 14px;border-radius:10px;border:1px solid #cbd5e1;background:#fff;color:#0f172a;font-weight:700;">Akatona</button>' +
+          '<button type="button" id="dmPermRetryBtn" style="padding:10px 16px;border-radius:10px;border:0;background:#0f766e;color:#fff;font-weight:800;">Alefaso Camera</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(box);
+    document.getElementById("dmPermCloseBtn").onclick = () => box.remove();
+    document.getElementById("dmPermRetryBtn").onclick = () => {
+      box.remove();
+      if (typeof retryFn === "function") retryFn();
+    };
+  }
+
+  async function openDirectCameraStream(facingMode){
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      throw new Error("UNSUPPORTED");
+    }
+    try {
+      return await navigator.mediaDevices.getUserMedia({
+        video: facingMode ? { facingMode: { ideal: facingMode } } : { facingMode: { ideal: "environment" } },
+        audio: false
+      });
+    } catch (e) {
+      if (e && (e.name === "NotAllowedError" || e.name === "PermissionDeniedError")) {
+        throw e;
+      }
+      return await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    }
+  }
+
+  window.openCameraScanner = function(label, facingMode, isScanDoc){
+    return new Promise((resolve, reject) => {
+      const start = async () => {
+        try {
+          const stream = await openDirectCameraStream(facingMode);
+          const layer = document.createElement("div");
+          layer.style.cssText = "position:fixed;inset:0;z-index:99999;background:#000;display:flex;flex-direction:column;justify-content:space-between;padding:14px;";
+
+          const head = document.createElement("div");
+          head.style.cssText = "display:flex;justify-content:space-between;align-items:center;color:#fff;margin-bottom:8px;";
+          head.innerHTML = '<b>' + esc((isScanDoc ? "Scan Camera ? " : "Camera ? ") + (label || "Sary")) + '</b>';
+          const xBtn = document.createElement("button");
+          xBtn.type = "button";
+          xBtn.textContent = "?";
+          xBtn.style.cssText = "background:#1e293b;color:#fff;border:0;border-radius:8px;padding:6px 12px;font-size:16px;";
+          head.appendChild(xBtn);
+
+          const video = document.createElement("video");
+          video.autoplay = true;
+          video.playsInline = true;
+          video.muted = true;
+          video.srcObject = stream;
+          video.style.cssText = "width:100%;max-height:74vh;object-fit:cover;border-radius:14px;background:#111;";
+
+          const foot = document.createElement("div");
+          foot.style.cssText = "display:flex;justify-content:center;margin-top:10px;";
+          const capBtn = document.createElement("button");
+          capBtn.type = "button";
+          capBtn.textContent = isScanDoc ? "Alaivo Scan" : "Alaivo sary";
+          capBtn.style.cssText = "padding:12px 24px;border-radius:999px;border:0;background:#16a34a;color:#fff;font-weight:800;font-size:15px;";
+          foot.appendChild(capBtn);
+
+          const stopAll = () => {
+            stream.getTracks().forEach(t => t.stop());
+            layer.remove();
+          };
+
+          xBtn.onclick = () => { stopAll(); reject(new Error("CANCELLED")); };
+          capBtn.onclick = () => {
+            const cvs = document.createElement("canvas");
+            const w = video.videoWidth || 1000;
+            const h = video.videoHeight || 750;
+            const sc = Math.min(1, 1000 / Math.max(w, h));
+            cvs.width = Math.round(w * sc);
+            cvs.height = Math.round(h * sc);
+            cvs.getContext("2d").drawImage(video, 0, 0, cvs.width, cvs.height);
+            const out = cvs.toDataURL("image/jpeg", 0.72);
+            stopAll();
+            resolve(out);
+          };
+
+          layer.append(head, video, foot);
+          document.body.appendChild(layer);
+        } catch (err) {
+          triggerPermissionDialog(label, facingMode, () => {
+            start().then(resolve).catch(reject);
+          });
+        }
+      };
+      start();
+    });
+  };
+
+  setInterval(() => {
+    const pBtn = document.getElementById("dmParcelCamBtn");
+    const pf = document.getElementById("pf");
+    if (pBtn && pf && !pBtn.dataset.dmBound) {
+      pBtn.dataset.dmBound = "1";
+      pBtn.onclick = async () => {
+        try {
+          const b64 = await window.openCameraScanner("Sarin?ny colis", "environment", true);
+          if (pf.elements.photo) pf.elements.photo.value = b64;
+          const st = document.getElementById("dmParcelCamStatus");
+          const pv = document.getElementById("dmParcelCamPrev");
+          if (st) st.textContent = "Voaray ny sary";
+          if (pv) { pv.src = b64; pv.style.display = "block"; }
+        } catch (_) {}
+      };
+    }
+
+    document.querySelectorAll('input[type="file"]').forEach(el => {
+      if (el.dataset.dmReplacedV4) return;
+      el.dataset.dmReplacedV4 = "1";
+      const fname = el.name || ("cam_" + Math.random().toString(36).slice(2,6));
+      const lbl = (el.parentElement && el.parentElement.querySelector("label") && el.parentElement.querySelector("label").textContent) || "Sary";
+      const isFront = /selfie/i.test(fname + " " + lbl);
+      const isScan = /carte|permis|cin|id|autorisation|colis|parcel/i.test(fname + " " + lbl);
+
+      const hid = document.createElement("input");
+      hid.type = "hidden";
+      hid.name = fname;
+      if (el.required) hid.required = true;
+
+      const wrap = document.createElement("div");
+      wrap.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn small secondary";
+      btn.textContent = isScan ? "Scan Camera" : "Camera";
+      const st = document.createElement("span");
+      st.className = "muted";
+      st.textContent = "Tsy mbola nalaina";
+      const img = document.createElement("img");
+      img.style.cssText = "display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;";
+
+      btn.onclick = async () => {
+        try {
+          const b64 = await window.openCameraScanner(lbl, isFront ? "user" : "environment", isScan);
+          hid.value = b64;
+          st.textContent = "Voaray ny sary";
+          img.src = b64;
+          img.style.display = "block";
+        } catch (_) {}
+      };
+
+      wrap.append(btn, st);
+      el.replaceWith(hid);
+      hid.after(wrap, img);
+    });
+  }, 300);
 })();
