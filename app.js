@@ -1744,3 +1744,190 @@ function openCameraScanner(label, facingMode, isScanDoc){
   });
   setInterval(syncOwnerOnlineByPlate, 12000);
 })();
+
+/* DIAMORA_FULL_POLISH_V2 */
+(function(){
+  if (window.__dmFullPolishV2) return;
+  window.__dmFullPolishV2 = true;
+
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+  function normPlate(v){ return String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+
+  // 1. Esory ny soratra "En ligne" ary esory ny scroll bar eo amin'ny fiandohana irery ihany
+  function cleanUiAndSplash(){
+    const splash = document.getElementById("dm-sprinter-splash");
+    if (splash) {
+      document.documentElement.style.overflow = "hidden";
+      document.body.style.overflow = "hidden";
+      setTimeout(() => {
+        document.documentElement.style.overflow = "";
+        document.body.style.overflow = "";
+      }, 2500);
+    }
+    document.querySelectorAll("span, div, small, button, p").forEach(el => {
+      if (el.children.length === 0) {
+        const txt = (el.textContent || "").trim();
+        if (txt === "En ligne" || txt === "? En ligne" || txt === "En ligne ?") {
+          el.style.display = "none";
+        }
+      }
+    });
+
+    // Amboarina ny icon sy toerana ny Parametres sy A propos (tsy manentsina, madio)
+    const bar = document.getElementById("dm-utility-bar");
+    if (bar) {
+      bar.style.cssText = "display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:transparent;border-bottom:1px solid rgba(148,163,184,0.2);";
+      const sBtn = document.getElementById("dmOpenSetBtn");
+      const aBtn = document.getElementById("dmOpenAbtBtn");
+      if (sBtn) sBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Param?tres</span>';
+      if (aBtn) aBtn.innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-2px;margin-right:4px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg><span>? propos</span>';
+    }
+  }
+
+  // 2. Camera avy hatrany ho an'ny saha sary rehetra (anisan'izany ny sarin'ny colis)
+  function upgradeAllImageInputsToCamera(){
+    document.querySelectorAll('input[type="file"][accept*="image"]').forEach(inp => {
+      if (inp.dataset.dmCamUpgraded) return;
+      inp.dataset.dmCamUpgraded = "1";
+      const fieldName = inp.name || ("photo_" + Math.random().toString(36).slice(2,7));
+      const labelEl = inp.parentElement && inp.parentElement.querySelector("label");
+      const labelText = (labelEl && labelEl.textContent) || "Sary";
+      const isFront = /selfie/i.test(fieldName + " " + labelText);
+      const isScan = /carte|permis|cin|id|autorisation|colis|parcel/i.test(fieldName + " " + labelText);
+
+      const hidden = document.createElement("input");
+      hidden.type = "hidden";
+      hidden.name = fieldName;
+      if (inp.required) hidden.required = true;
+
+      const row = document.createElement("div");
+      row.style.cssText = "display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;";
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn small secondary";
+      btn.textContent = isScan ? "Scan Camera" : "Camera";
+      const st = document.createElement("span");
+      st.className = "muted";
+      st.textContent = "Tsy mbola nalaina";
+      const prev = document.createElement("img");
+      prev.style.cssText = "display:none;width:100%;max-height:140px;object-fit:cover;border-radius:10px;margin-top:8px;";
+
+      btn.onclick = async () => {
+        if (typeof window.openCameraScanner === "function") {
+          const b64 = await window.openCameraScanner(labelText, isFront ? "user" : "environment", isScan);
+          hidden.value = b64;
+          st.textContent = "Voaray ny sary";
+          prev.src = b64;
+          prev.style.display = "block";
+        }
+      };
+
+      row.appendChild(btn);
+      row.appendChild(st);
+      inp.replaceWith(hidden);
+      hidden.after(row, prev);
+    });
+
+    // Ampiana saha Findain'ny mpandray (receiverPhone) ao amin'ny formulaire colis (#pf) raha mbola tsy misy
+    const pf = document.getElementById("pf");
+    if (pf && !pf.elements.receiverPhone) {
+      const toField = pf.elements.to && pf.elements.to.closest(".field");
+      if (toField) {
+        const div = document.createElement("div");
+        div.className = "field";
+        div.innerHTML = '<label>Findain?ny mpandray</label><input name="receiverPhone" type="tel" inputmode="tel" placeholder="034 00 000 00" required>';
+        toField.after(div);
+      }
+    }
+  }
+
+  // 3. Mot de passe oubli? tena izy (manova mot de passe amin'ny serveur)
+  document.addEventListener("click", (e) => {
+    const trig = e.target.closest('[data-do="forgot"]');
+    if (!trig) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    const old = document.getElementById("dm-forgot-modal");
+    if (old) old.remove();
+    const m = document.createElement("div");
+    m.id = "dm-forgot-modal";
+    m.style.cssText = "position:fixed;inset:0;z-index:99998;background:rgba(2,6,23,.65);display:flex;align-items:center;justify-content:center;padding:16px;";
+    m.innerHTML =
+      '<div style="width:100%;max-width:390px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<b>Fanavaozana Mot de passe</b>' +
+          '<button type="button" id="dmFgClose" style="border:0;background:transparent;font-size:18px;">?</button>' +
+        '</div>' +
+        '<div style="display:grid;gap:10px;">' +
+          '<input id="dmFgPhone" type="tel" placeholder="Laharana finday (oh: 034...)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<input id="dmFgName" type="text" placeholder="Anarana feno ao amin?ny kaonty" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<input id="dmFgPass" type="password" placeholder="Mot de passe vaovao (8+ litera)" style="padding:10px;border-radius:8px;border:1px solid #cbd5e1;">' +
+          '<button type="button" id="dmFgSubmit" style="padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;">Soloina ny mot de passe</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(m);
+    document.getElementById("dmFgClose").onclick = () => m.remove();
+    document.getElementById("dmFgSubmit").onclick = async () => {
+      const phoneVal = document.getElementById("dmFgPhone").value.trim();
+      const nameVal = document.getElementById("dmFgName").value.trim();
+      const newPass = document.getElementById("dmFgPass").value;
+      try {
+        const res = await fetch(API_BASE + "/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phoneVal, name: nameVal, newPass })
+        });
+        const data = await res.json();
+        if (!res.ok) return toast(data.error || "Tsy tontosa.");
+        toast(data.message || "Voasolo ny mot de passe.");
+        m.remove();
+      } catch (_) {
+        toast("Tsy misy fifandraisana amin?ny serveur.");
+      }
+    };
+  }, true);
+
+  // 4. Historique ny Dia efa vita (Guichet, Chauffeur, Tompona fiara) + fifandraisana 2424-AH
+  function renderTripHistoryCard(){
+    const store = window.db;
+    if (!store || !store.user) return;
+    const role = store.user.role;
+    if (!["guichet", "driver", "parcelDriver", "owner"].includes(role)) return;
+    if (document.getElementById("dm-completed-trips-history")) return;
+
+    const myPlateNorm = normPlate(store.user.vehicle || store.user.plate || "");
+    const allTrips = Array.isArray(store.trips) ? store.trips : [];
+    const doneTrips = allTrips.filter(t => {
+      const isDone = !!(t.versementDone || t.settled || t.status === "completed" || (t.date && t.date < new Date().toISOString().slice(0,10)));
+      if (!isDone) return false;
+      if (role === "guichet") return !store.user.coop || !t.coop || t.coop === store.user.coop;
+      if (role === "driver" || role === "parcelDriver") return !myPlateNorm || normPlate(t.vehicle) === myPlateNorm;
+      if (role === "owner") return !myPlateNorm || normPlate(t.vehicle) === myPlateNorm;
+      return false;
+    });
+
+    const mainEl = document.querySelector("main.main") || document.querySelector("main");
+    if (!mainEl) return;
+    const box = document.createElement("section");
+    box.id = "dm-completed-trips-history";
+    box.className = "card";
+    box.style.marginTop = "14px";
+    box.innerHTML =
+      '<h2 class="sectiontitle">Historique ny Dia efa vita (' + doneTrips.length + ')</h2>' +
+      (doneTrips.length
+        ? doneTrips.slice(0, 10).map(t =>
+            '<div class="trip" style="padding:8px 0;border-bottom:1px solid rgba(148,163,184,0.2);">' +
+              '<div><b>' + esc(t.from || "") + ' ? ' + esc(t.to || "") + '</b>' +
+              '<div class="muted">' + esc(t.date || "") + ' ? ' + esc(t.vehicle || "") + ' ? ' + esc(t.driver || "") + '</div></div>' +
+            '</div>'
+          ).join("")
+        : '<div class="empty">Tsy mbola misy dia efa vita voarakitra.</div>');
+    mainEl.appendChild(box);
+  }
+
+  setInterval(() => {
+    cleanUiAndSplash();
+    upgradeAllImageInputsToCamera();
+    renderTripHistoryCard();
+  }, 800);
+})();
