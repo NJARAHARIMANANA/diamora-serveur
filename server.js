@@ -107,10 +107,10 @@ async function handleApi(req, res) {
       if(wait)return send(res,429,{error:'Be loatra ny andrana. Andraso '+wait+' segondra.'});
       let acc=(db.accounts||[]).find(a=>phone(a.phone)===ph);
       let ok=false;
-      if(acc&&acc.salt&&acc.hash){
+      /* DIAMORA_LOGIN_HASH_SAFE */ if(acc&&acc.salt&&acc.hash){
         let h=crypto.scryptSync(String(v.pass||''),acc.salt,64).toString('hex');
         ok=crypto.timingSafeEqual(Buffer.from(h,'hex'),Buffer.from(acc.hash,'hex'));
-      }
+      }else if(acc&&acc.pass&&String(v.pass||'')===String(acc.pass)){ok=true;let s=crypto.randomBytes(16).toString('hex');acc.salt=s;acc.hash=crypto.scryptSync(String(v.pass||''),s,64).toString('hex');save(db);}
       if(!acc||!ok){recordLoginFail(ip,ph);return send(res,401,{error:'Laharana finday na mot de passe diso.'});}
       if(acc.approved===false)return send(res,403,{error:'Miandry fankatoavan’ny Admin ity kaonty ity.'});
       clearLoginFail(ip,ph);
