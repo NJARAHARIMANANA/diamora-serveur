@@ -219,6 +219,31 @@ async function handleApi(req, res) {
         apkUrl:String(process.env.APP_APK_URL||'')
       });
     }
+    
+    if(req.method==='GET'&&p==='/api/owner/dashboard'){
+      if(!u)return send(res,401,{error:'Tsy tafiditra.'});
+      let acc=(db.accounts||[]).find(a=>a.id===u.id)||u;
+      if(acc.role!=='owner')return send(res,403,{error:'Tompona fiara ihany no mahazo miditra.'});
+      let rawPlates=[acc.vehicle,acc.plate,acc.vehiclePlate,...(Array.isArray(acc.plates)?acc.plates:[])].filter(Boolean);
+      let normPlates=[...new Set(rawPlates.map(x=>vehicle(x).replace(/\s+/g,'')).filter(Boolean))];
+      let matchPlate=v=>{
+        let nv=vehicle(v||'').replace(/\s+/g,'');
+        return nv && normPlates.includes(nv);
+      };
+      let trips=(db.trips||[]).filter(t=>matchPlate(t.vehicle)&&(!acc.coop||!t.coop||t.coop===acc.coop));
+      let tripIds=new Set(trips.map(t=>t.id));
+      let parcels=(db.parcels||[]).filter(c=>tripIds.has(c.trip)||matchPlate(c.vehicle));
+      let drivers=(db.accounts||[]).filter(a=>['driver','parcelDriver'].includes(a.role)&&matchPlate(a.vehicle)&&(!acc.coop||!a.coop||a.coop===acc.coop)).map(a=>publicUser(a));
+      return send(res,200,{
+        ok:true,
+        plates:rawPlates,
+        approved:acc.approved!==false,
+        approvedByAdmin:!!acc.approvedByAdmin||acc.approved!==false,
+        trips,
+        parcels,
+        drivers
+      });
+    }
     return send(res,404,{error:'Tsy misy io lalana io.'});
   } catch(e) {
     return send(res,e.status||500,{error:e.status?e.message:'Nisy olana tamin’ny fangatahana.'});

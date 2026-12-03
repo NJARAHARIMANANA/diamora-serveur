@@ -1530,3 +1530,217 @@ function openCameraScanner(label, facingMode, isScanDoc){
 
   window.addEventListener("load", () => setTimeout(checkAppUpdate, 2600));
 })();
+
+/* DIAMORA_SETTINGS_ABOUT_OWNER_SYNC_V1 */
+(function(){
+  if (window.__dmSettingsAboutOwnerV1) return;
+  window.__dmSettingsAboutOwnerV1 = true;
+
+  const API_BASE = (window.DIAMORA_API_BASE || "https://diamora-serveur.onrender.com").replace(/\/$/, "");
+  const I18N = {
+    mg: {
+      settings: "Param?tres",
+      about: "? propos",
+      langLabel: "Fiteny / Langue",
+      themeLabel: "Endrika / Th?me",
+      themeLight: "Mazava (Clair)",
+      themeDark: "Maizina (Sombre)",
+      themeAuto: "Auto (Rafitra)",
+      saveClose: "Tehirizo sy akatona",
+      close: "Akatona",
+      slogan: "Fitaterana mirindra ny dia mora",
+      devTitle: "Mpamorona (D?veloppeur)",
+      companyTitle: "Orinasa (Soci?t?)",
+      emailTitle: "Mailaka (Email)",
+      phoneTitle: "Finday (T?l?phone)",
+      onlineSynced: "Mifandray mivantana (Online)",
+      syncNow: "Havaozy izao"
+    },
+    fr: {
+      settings: "Param?tres",
+      about: "? propos",
+      langLabel: "Langue / Fiteny",
+      themeLabel: "Th?me / Endrika",
+      themeLight: "Clair (Mazava)",
+      themeDark: "Sombre (Maizina)",
+      themeAuto: "Auto (Syst?me)",
+      saveClose: "Enregistrer et fermer",
+      close: "Fermer",
+      slogan: "Fitaterana mirindra ny dia mora",
+      devTitle: "D?veloppeur",
+      companyTitle: "Soci?t?",
+      emailTitle: "Email",
+      phoneTitle: "T?l?phone",
+      onlineSynced: "Synchronis? en ligne (Online)",
+      syncNow: "Actualiser"
+    }
+  };
+
+  function getLang(){ return localStorage.getItem("dm_lang") || "mg"; }
+  function getTheme(){ return localStorage.getItem("dm_theme") || "light"; }
+  function t(k){ const l = getLang(); return (I18N[l] && I18N[l][k]) || I18N.mg[k] || k; }
+
+  function applyThemeAndLang(){
+    const theme = getTheme();
+    const isDark = theme === "dark" || (theme === "auto" && window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches);
+    document.documentElement.dataset.dmTheme = isDark ? "dark" : "light";
+    document.documentElement.lang = getLang();
+
+    let st = document.getElementById("dm-theme-style");
+    if (!st) {
+      st = document.createElement("style");
+      st.id = "dm-theme-style";
+      document.head.appendChild(st);
+    }
+    st.textContent = isDark
+      ? "body{background:#0f172a !important;color:#f1f5f9 !important;} .card,.panel,.box,dialog,.modal-content,form{background:#1e293b !important;color:#f1f5f9 !important;border-color:#334155 !important;} input,select,textarea{background:#0f172a !important;color:#f8fafc !important;border-color:#475569 !important;} .muted,small{color:#94a3b8 !important;}"
+      : "";
+
+    const lang = getLang();
+    const dict = lang === "fr"
+      ? {
+          "Misoratra anarana": "S'inscrire",
+          "Mamorona kaonty": "Cr?er un compte",
+          "Hiditra": "Se connecter",
+          "Hivoaka": "D?connexion",
+          "Dia": "Trajets",
+          "Colis": "Colis",
+          "Mpitan-tsoratra": "Guichet",
+          "Kaonty": "Compte"
+        }
+      : {
+          "S'inscrire": "Misoratra anarana",
+          "Cr?er un compte": "Mamorona kaonty",
+          "Se connecter": "Hiditra",
+          "D?connexion": "Hivoaka",
+          "Trajets": "Dia",
+          "Compte": "Kaonty"
+        };
+
+    document.querySelectorAll("button, a, h1, h2, h3, label").forEach(el => {
+      if (el.children.length === 0) {
+        const txt = (el.textContent || "").trim();
+        if (dict[txt]) el.textContent = dict[txt];
+      }
+    });
+  }
+
+  function openSettingsModal(){
+    const old = document.getElementById("dm-settings-modal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "dm-settings-modal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(2,6,23,.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:400px;background:#fff;color:#0f172a;border-radius:16px;padding:18px;box-shadow:0 16px 40px rgba(0,0,0,.3);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
+          '<strong style="font-size:17px;">?? ' + t("settings") + '</strong>' +
+          '<button type="button" id="dmSetX" style="border:0;background:transparent;font-size:18px;cursor:pointer;">?</button>' +
+        '</div>' +
+        '<div style="margin-bottom:12px;">' +
+          '<label style="display:block;font-weight:700;margin-bottom:6px;">' + t("langLabel") + '</label>' +
+          '<select id="dmSelLang" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;">' +
+            '<option value="mg"' + (getLang()==="mg"?" selected":"") + '>Malagasy</option>' +
+            '<option value="fr"' + (getLang()==="fr"?" selected":"") + '>Fran?ais</option>' +
+          '</select>' +
+        '</div>' +
+        '<div style="margin-bottom:16px;">' +
+          '<label style="display:block;font-weight:700;margin-bottom:6px;">' + t("themeLabel") + '</label>' +
+          '<select id="dmSelTheme" style="width:100%;padding:10px;border-radius:10px;border:1px solid #cbd5e1;">' +
+            '<option value="light"' + (getTheme()==="light"?" selected":"") + '>' + t("themeLight") + '</option>' +
+            '<option value="dark"' + (getTheme()==="dark"?" selected":"") + '>' + t("themeDark") + '</option>' +
+            '<option value="auto"' + (getTheme()==="auto"?" selected":"") + '>' + t("themeAuto") + '</option>' +
+          '</select>' +
+        '</div>' +
+        '<button type="button" id="dmSaveSet" style="width:100%;padding:11px;border:0;border-radius:10px;background:#0f766e;color:#fff;font-weight:800;cursor:pointer;">' + t("saveClose") + '</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById("dmSetX").onclick = () => wrap.remove();
+    document.getElementById("dmSaveSet").onclick = () => {
+      localStorage.setItem("dm_lang", document.getElementById("dmSelLang").value);
+      localStorage.setItem("dm_theme", document.getElementById("dmSelTheme").value);
+      applyThemeAndLang();
+      injectTopUtilityBar();
+      wrap.remove();
+    };
+  }
+
+  function openAboutModal(){
+    const old = document.getElementById("dm-about-modal");
+    if (old) old.remove();
+    const wrap = document.createElement("div");
+    wrap.id = "dm-about-modal";
+    wrap.style.cssText = "position:fixed;inset:0;z-index:99997;background:rgba(2,6,23,.62);display:flex;align-items:center;justify-content:center;padding:16px;";
+    wrap.innerHTML =
+      '<div style="width:100%;max-width:420px;background:#fff;color:#0f172a;border-radius:16px;padding:20px;box-shadow:0 16px 40px rgba(0,0,0,.3);">' +
+        '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">' +
+          '<strong style="font-size:18px;color:#0f766e;">?? ' + t("about") + ' ? DiaMora</strong>' +
+          '<button type="button" id="dmAbtX" style="border:0;background:transparent;font-size:18px;cursor:pointer;">?</button>' +
+        '</div>' +
+        '<div style="font-size:13px;color:#0284c7;font-weight:700;margin-bottom:14px;">' + t("slogan") + '</div>' +
+        '<div style="display:grid;gap:10px;font-size:14px;background:#f8fafc;padding:14px;border-radius:12px;border:1px solid #e2e8f0;color:#0f172a;">' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("devTitle") + '</span><strong>NJARAHARIMANANA Ars?ne</strong></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("companyTitle") + '</span><strong>Soci?t? Anonyme AMS</strong></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("emailTitle") + '</span><a href="mailto:ams-mg@hotmail.com" style="color:#0f766e;font-weight:700;text-decoration:none;">ams-mg@hotmail.com</a></div>' +
+          '<div><span style="color:#64748b;font-size:12px;display:block;">' + t("phoneTitle") + '</span><a href="tel:+261348048736" style="color:#0f766e;font-weight:700;text-decoration:none;">+261 34 80 487 36</a></div>' +
+        '</div>' +
+        '<button type="button" id="dmCloseAbt" style="margin-top:16px;width:100%;padding:10px;border:0;border-radius:10px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">' + t("close") + '</button>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    document.getElementById("dmAbtX").onclick = () => wrap.remove();
+    document.getElementById("dmCloseAbt").onclick = () => wrap.remove();
+  }
+
+  function injectTopUtilityBar(){
+    let bar = document.getElementById("dm-utility-bar");
+    if (!bar) {
+      bar = document.createElement("div");
+      bar.id = "dm-utility-bar";
+      bar.style.cssText = "display:flex;justify-content:flex-end;gap:8px;padding:8px 12px;background:rgba(15,118,110,0.08);border-bottom:1px solid rgba(15,118,110,0.18);";
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    bar.innerHTML =
+      '<button type="button" id="dmOpenSetBtn" style="padding:6px 11px;border-radius:8px;border:1px solid #0f766e;background:#fff;color:#0f766e;font-weight:700;font-size:12px;cursor:pointer;">?? ' + t("settings") + '</button>' +
+      '<button type="button" id="dmOpenAbtBtn" style="padding:6px 11px;border-radius:8px;border:1px solid #0284c7;background:#fff;color:#0284c7;font-weight:700;font-size:12px;cursor:pointer;">?? ' + t("about") + '</button>';
+    document.getElementById("dmOpenSetBtn").onclick = openSettingsModal;
+    document.getElementById("dmOpenAbtBtn").onclick = openAboutModal;
+  }
+
+  // Fifandraisana mivantana Online ho an'ny Tompona fiara amin'ny alalan'ny laharan-fiara
+  async function syncOwnerOnlineByPlate(){
+    try {
+      const store = window.db || JSON.parse(localStorage.getItem("diamora_db") || "null");
+      const u = store && store.user;
+      if (!u || (u.role !== "owner" && u.role !== "tompona fiara" && u.role !== "tompona_fiara")) return;
+      const res = await fetch(API_BASE + "/api/owner/dashboard", { credentials: "include" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && store) {
+        store.trips = Array.isArray(data.trips) ? data.trips : (store.trips || []);
+        store.parcels = Array.isArray(data.parcels) ? data.parcels : (store.parcels || []);
+        store.ownerDrivers = Array.isArray(data.drivers) ? data.drivers : [];
+        if (store.user) {
+          store.user.approved = data.approved;
+          store.user.approvedByAdmin = data.approvedByAdmin;
+          if (data.plates && data.plates.length) store.user.plates = data.plates;
+        }
+        try { localStorage.setItem("diamora_db", JSON.stringify(store)); } catch(_) {}
+        if (typeof window.renderDedicatedOwnerInterface === "function") {
+          window.renderDedicatedOwnerInterface();
+        }
+      }
+    } catch (_) {}
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    applyThemeAndLang();
+    injectTopUtilityBar();
+    syncOwnerOnlineByPlate();
+  });
+  window.addEventListener("load", () => {
+    applyThemeAndLang();
+    injectTopUtilityBar();
+    syncOwnerOnlineByPlate();
+  });
+  setInterval(syncOwnerOnlineByPlate, 12000);
+})();
