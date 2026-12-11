@@ -1,26 +1,27 @@
-const $=s=>document.querySelector(s);let pending=[];
-function msg(text,bad=false){let e=$('#error');e.textContent=text;e.style.color=bad?'#b64d44':'#176b52'}
-async function request(url,method='GET',data){let r=await fetch(url,{method,headers:{'x-admin-token':$('#token').value,...(data?{'Content-Type':'application/json'}:{})},body:data?JSON.stringify(data):undefined,cache:'no-store'}),x=await r.json().catch(()=>({error:'Tsy nahazo valiny.'}));if(!r.ok)throw Error(x.error||'Nisy olana.');return x}
-function element(tag,cls,text){let e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e}
-async function load(){try{msg('');pending=await request('/api/admin/pending');draw();msg('Hita ny fangatahana mbola miandry.')}catch(e){msg(e.message,true)}}
-function draw(){let a=$('#accounts'),l=$('#licenses');a.replaceChildren();l.replaceChildren();if(!pending.accounts.length)a.append(element('div','card muted','Tsy misy kaonty miandry.'));pending.accounts.forEach(x=>{let card=element('article','card'),row=element('div','row'),info=element('div');info.append(element('b','',x.name),element('div','muted',x.role+' · '+x.coop+(x.workplace?' · '+x.workplace:'')),element('div','muted',x.phone+' · Fiara '+(x.vehicle||'—')));row.append(info);card.append(row);for(const [key,label] of [['idFront','CIN recto'],['idBack','CIN verso'],['coopAuthorization','Autorisation koperativa'],['driverLicense','Permis de conduire'],['vehiclePhoto','Sarin’ny fiara'],['selfie','Selfie']]){let src=x[key];if(typeof src==='string'&&src.startsWith('data:image/jpeg;base64,')){let wrap=element('div','muted',label);let doc=document.createElement('img');doc.src=src;doc.alt=label;doc.style='width:130px;height:100px;object-fit:cover;border-radius:10px;margin:8px 8px 0 0';wrap.append(doc);card.append(wrap)}}let btn=element('button','btn','Hamarino ary ekena');btn.style.marginTop='12px';btn.onclick=async()=>{if(!confirm('Efa nohamarinina ny antontan-taratasy, selfie, fiara ary koperativa ve?'))return;try{await request('/api/admin/approve-account','POST',{phone:x.phone});await load()}catch(e){msg(e.message,true)}};card.append(btn);a.append(card)});
-if(!pending.licenseRequests.length)l.append(element('div','card muted','Tsy misy fandoavana miandry.'));pending.licenseRequests.forEach(x=>{let card=element('article','card'),row=element('div','row'),info=element('div');info.append(element('b','',x.phone),element('div','muted','Ref '+x.id+' · '+new Intl.NumberFormat('fr-FR').format(x.amount)+' Ar'),element('div','muted','Mobile Money: '+x.reference));row.append(info);let days=document.createElement('input');days.type='number';days.min='1';days.max='366';days.value='30';days.setAttribute('aria-label','Isan’ny andro licence');days.style='width:100px;padding:9px;border:1px solid #dfe6e1;border-radius:9px';row.append(days);card.append(row);let btn=element('button','btn','Hamarino ary alefaso ny licence');btn.style.marginTop='12px';btn.onclick=async()=>{if(!confirm('Voamarina tamin’ny kaonty Mobile Money ofisialy ve ny fandoavana?'))return;try{await request('/api/admin/activate-license','POST',{phone:x.phone,days:+days.value,requestId:x.id});await load()}catch(e){msg(e.message,true)}};card.append(btn);l.append(card)})}
-$('#adminform').onsubmit=e=>{e.preventDefault();load()};
-/* DIAMORA_ADMIN_ROUTES_FIXED */
+/* DIAMORA_DUAL_ADMIN_V1 */
 (function(){
   const $ = (s) => document.querySelector(s);
-  function setMsg(t, bad = false){
+  function esc(v){
+    return String(v == null ? "" : v)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+  function setValMsg(t, bad = false){
     const e = $("#error");
     if (e) { e.textContent = t; e.style.color = bad ? "#b64d44" : "#176b52"; }
   }
-  async function admFetch(url, method = "GET", bodyObj){
-    const tokEl = $("#token");
-    const tok = tokEl ? tokEl.value.trim() : "";
+  function setFinMsg(t, bad = false){
+    const e = $("#finMsg");
+    if (e) { e.textContent = t; e.style.color = bad ? "#b64d44" : "#176b52"; }
+  }
+  async function callApi(url, token, method = "GET", bodyObj){
     const res = await fetch(url, {
       method,
       headers: {
-        "x-admin-token": tok,
-        "Authorization": "Bearer " + tok,
+        "x-admin-token": token,
+        "Authorization": "Bearer " + token,
         ...(bodyObj ? { "Content-Type": "application/json" } : {})
       },
       body: bodyObj ? JSON.stringify(bodyObj) : undefined,
@@ -30,44 +31,95 @@ $('#adminform').onsubmit=e=>{e.preventDefault();load()};
     if (!res.ok) throw new Error(data.error || "Nisy olana.");
     return data;
   }
-  async function loadPending(){
+
+  async function loadAccounts(){
+    const tok = ($("#token")?.value || "").trim();
+    if (!tok) return setValMsg("Ampidiro aloha ny token fankatoavana kaonty.", true);
     try {
-      setMsg("");
-      const data = await admFetch("/api/admin/accounts");
+      setValMsg("Mampiakatra lisitry ny kaonty...");
+      const data = await callApi("/api/admin/accounts", tok, "GET");
       const accs = Array.isArray(data.accounts) ? data.accounts : [];
-      const pendingList = accs.filter(a => a.approved === false || a.approvedByAdmin === false);
-      const listContainer = $("#list") || $("#pending") || document.body;
-      if (!pendingList.length) {
-        setMsg("Tsy misy kaonty mbola miandry fankatoavana.");
-      } else {
-        setMsg("Hita ny kaonty miandry fankatoavana (" + pendingList.length + ").");
-      }
-      if ($("#list")) {
-        $("#list").innerHTML = accs.map(a => {
+      const pending = accs.filter(a => a.approved === false || a.approvedByAdmin === false);
+      setValMsg(pending.length
+        ? "Kaonty miandry fankatoavana: " + pending.length + " (Fitambarany: " + accs.length + ")"
+        : "Tsy misy kaonty miandry fankatoavana (Fitambarany: " + accs.length + ").");
+      const box = $("#list");
+      if (box) {
+        box.innerHTML = accs.map(a => {
           const ok = a.approved !== false;
-          return '<div class="card" style="padding:10px;margin:8px 0;border:1px solid #cbd5e1;border-radius:10px;">' +
-            '<b>' + String(a.name || "") + '</b> (' + String(a.role || "") + ') ? ' + String(a.phone || "") +
-            ' ? <span>' + (ok ? "Voamarina" : "Miandry") + '</span> ' +
-            '<button type="button" data-id="' + String(a.id || "") + '" data-next="' + (!ok) + '">' + (ok ? "Hanafoana" : "Hankatoavina") + '</button>' +
+          return '<div class="card" style="padding:12px;margin:0">' +
+            '<div><b>' + esc(a.name || "Kaonty") + '</b> ? <span class="badge">' + esc(a.role || "") + '</span></div>' +
+            '<div class="muted">' + esc(a.phone || "") + (a.coop ? ' ? ' + esc(a.coop) : '') + (a.plate ? ' ? ' + esc(a.plate) : '') + '</div>' +
+            '<div style="margin-top:8px;display:flex;align-items:center;justify-content:space-between;gap:8px;">' +
+              '<span>Sata: <b>' + (ok ? "Voamarina" : "Miandry") + '</b></span>' +
+              '<button type="button" class="btn small ' + (ok ? "secondary" : "") + '" data-id="' + esc(a.id || "") + '" data-next="' + (!ok) + '">' + (ok ? "Hanafoana" : "Hankatoavina") + '</button>' +
+            '</div>' +
           '</div>';
         }).join("");
-        $("#list").querySelectorAll("button[data-id]").forEach(btn => {
+        box.querySelectorAll("button[data-id]").forEach(btn => {
           btn.onclick = async () => {
             try {
-              await admFetch("/api/admin/accounts/" + encodeURIComponent(btn.dataset.id) + "/approve", "POST", { approved: btn.dataset.next === "true" });
-              setMsg("Voarakitra ny fanov?na.");
-              loadPending();
-            } catch (e) { setMsg(e.message, true); }
+              await callApi("/api/admin/accounts/" + encodeURIComponent(btn.dataset.id) + "/approve", tok, "POST", { approved: btn.dataset.next === "true" });
+              setValMsg("Voarakitra ny fankatoavana kaonty.");
+              loadAccounts();
+            } catch (err) {
+              setValMsg(err.message, true);
+            }
           };
         });
       }
-      void listContainer;
-    } catch (e) {
-      setMsg(e.message, true);
+    } catch (err) {
+      setValMsg(err.message, true);
     }
   }
+
+  async function loadCodes(){
+    const tok = ($("#finToken")?.value || "").trim();
+    if (!tok) return setFinMsg("Ampidiro aloha ny token Admin Abonnement / Code.", true);
+    try {
+      const data = await callApi("/api/admin/codes", tok, "GET");
+      const codes = Array.isArray(data.codes) ? data.codes : [];
+      setFinMsg("Code voarakitra: " + codes.length);
+      const box = $("#codesList");
+      if (box) {
+        box.innerHTML = codes.length ? codes.map(c =>
+          '<div class="card" style="padding:12px;margin:0">' +
+            '<div><b>' + esc(c.code) + '</b> ? <span class="badge">' + esc(c.days) + ' andro</span> ? <span class="muted">' + esc(c.role || "all") + '</span></div>' +
+            (c.note ? '<div class="muted">' + esc(c.note) + '</div>' : '') +
+            '<div class="muted">Lany fe-potoana: ' + esc(String(c.expiresAt || "").slice(0, 10)) + '</div>' +
+          '</div>'
+        ).join("") : '<div class="empty">Mbola tsy misy code voaforona.</div>';
+      }
+    } catch (err) {
+      setFinMsg(err.message, true);
+    }
+  }
+
   window.addEventListener("DOMContentLoaded", () => {
-    const btn = $("#load") || $("button");
-    if (btn) btn.addEventListener("click", (ev) => { ev.preventDefault(); loadPending(); });
+    const valForm = $("#adminform");
+    if (valForm) valForm.addEventListener("submit", (e) => { e.preventDefault(); loadAccounts(); });
+    const loadBtn = $("#load");
+    if (loadBtn) loadBtn.addEventListener("click", (e) => { if (!valForm) { e.preventDefault(); loadAccounts(); } });
+
+    const finForm = $("#financeForm");
+    if (finForm) {
+      finForm.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const tok = ($("#finToken")?.value || "").trim();
+        const days = Number($("#codeDays")?.value || 30);
+        const role = $("#codeRole")?.value || "all";
+        const note = ($("#codeNote")?.value || "").trim();
+        if (!tok) return setFinMsg("Ampidiro aloha ny token Admin Abonnement / Code.", true);
+        try {
+          const out = await callApi("/api/admin/codes/generate", tok, "POST", { days, role, note });
+          setFinMsg("Code voaforona: " + (out.codeEntry?.code || ""));
+          await loadCodes();
+        } catch (err) {
+          setFinMsg(err.message, true);
+        }
+      });
+    }
+    const loadCodesBtn = $("#loadCodesBtn");
+    if (loadCodesBtn) loadCodesBtn.addEventListener("click", () => loadCodes());
   });
 })();
